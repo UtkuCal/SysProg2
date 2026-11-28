@@ -1,0 +1,6 @@
+build/
+*.o
+minishell
+tests/tmp_*
+bench_out/
+*.csv.tmp
