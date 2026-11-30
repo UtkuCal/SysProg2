@@ -1,34 +1,40 @@
-/*
- * Sorumlu: Ogrenci 2 (Burak)
- * TODO: myls -F (lstat ve dosya turu sonekleri)
- *       mydu (iteratif gezinme, (st_dev, st_ino) takibi, -n secenegi)
- */
 #include <dirent.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include "dir_manager.h"
 
 static int compare_names(const void *left, const void *right)
 {
-    const char *const *a = left;
-    const char *const *b = right;
+    const char *const *name_left = left;
+    const char *const *name_right = right;
 
-    return strcmp(*a, *b);
+    return strcmp(*name_left, *name_right);
+}
+
+static void free_names(char **names, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) {
+        free(names[i]);
+    }
+
+    free(names);
 }
 
 int builtin_myls(int argc, char **argv)
 {
-    if (argc > 2) {
-        fprintf(stderr, "kullanim: myls [dizin]\n");
+    if (argc < 1 || argc > 2) {
+        fprintf(stderr, "Kullanim: myls [dizin]\n");
         return 1;
     }
 
-    const char *path = argc == 2 ? argv[1] : ".";
-    DIR *dir = opendir(path);
-    if (dir == NULL) {
+    const char *path = (argc == 2) ? argv[1] : ".";
+    DIR *directory = opendir(path);
+
+    if (directory == NULL) {
         perror(path);
         return 1;
     }
@@ -36,32 +42,40 @@ int builtin_myls(int argc, char **argv)
     char **names = NULL;
     size_t count = 0;
     size_t capacity = 0;
-    int status = 0;
+    int result = 1;
 
     for (;;) {
         errno = 0;
-        struct dirent *entry = readdir(dir);
+        struct dirent *entry = readdir(directory);
+
         if (entry == NULL) {
             if (errno != 0) {
                 perror(path);
-                status = 1;
+                goto cleanup;
             }
+
             break;
         }
 
         if (count == capacity) {
-            if (capacity > SIZE_MAX / sizeof *names / 2) {
-                fprintf(stderr, "myls: %s: cok fazla dizin girdisi\n", path);
-                status = 1;
-                break;
+            if (capacity > SIZE_MAX / 2) {
+                fprintf(stderr, "myls: isim dizisi cok buyuk\n");
+                goto cleanup;
             }
 
-            size_t new_capacity = capacity == 0 ? 16 : capacity * 2;
-            char **new_names = realloc(names, new_capacity * sizeof *names);
+            size_t new_capacity = (capacity == 0) ? 16 : capacity * 2;
+
+            if (new_capacity > SIZE_MAX / sizeof(*names)) {
+                fprintf(stderr, "myls: isim dizisi cok buyuk\n");
+                goto cleanup;
+            }
+
+            char **new_names = realloc(
+                names, new_capacity * sizeof(*names));
+
             if (new_names == NULL) {
                 perror("myls: realloc");
-                status = 1;
-                break;
+                goto cleanup;
             }
 
             names = new_names;
@@ -69,49 +83,54 @@ int builtin_myls(int argc, char **argv)
         }
 
         names[count] = strdup(entry->d_name);
+
         if (names[count] == NULL) {
             perror("myls: strdup");
-            status = 1;
-            break;
+            goto cleanup;
         }
 
-        ++count;
+        count++;
     }
 
-    if (closedir(dir) == -1) {
+    /* Yazdirmaya baslamadan once dizin kaynagini kapat. */
+    int close_result = closedir(directory);
+    directory = NULL;
+
+    if (close_result == -1) {
         perror(path);
-        status = 1;
+        goto cleanup;
     }
 
-    if (status == 0) {
-        if (count > 1)
-            qsort(names, count, sizeof *names, compare_names);
+    if (count > 1) {
+        qsort(names, count, sizeof(*names), compare_names);
+    }
 
-        for (size_t i = 0; i < count; ++i) {
-            if (puts(names[i]) == EOF) {
-                perror("myls: stdout");
-                status = 1;
-                break;
-            }
-        }
-
-        if (status == 0 && fflush(stdout) == EOF) {
-            perror("myls: stdout");
-            status = 1;
+    for (size_t i = 0; i < count; ++i) {
+        if (puts(names[i]) == EOF) {
+            perror("myls: cikti");
+            goto cleanup;
         }
     }
 
-    for (size_t i = 0; i < count; ++i)
-        free(names[i]);
-    free(names);
+    result = 0;
 
-    return status;
+cleanup:
+    if (directory != NULL) {
+        if (closedir(directory) == -1) {
+            perror(path);
+            result = 1;
+        }
+    }
+
+    free_names(names, count);
+    return result;
 }
 
 int builtin_mydu(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
+
     fprintf(stderr, "mydu: henuz yazilmadi\n");
     return 1;
 }
