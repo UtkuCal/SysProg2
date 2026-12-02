@@ -1,7 +1,7 @@
 /*
  * Sorumlu: Ogrenci 1 (Ahmet)
- * Mini-shell ana dongusu ve dis komut calistirma.
- * TODO: tirnak destegi, yonlendirme ayiklama, builtin'leri child'da calistirma.
+ * Mini-shell ana dongusu, builtin ve dis komut calistirma.
+ * TODO: tirnak destegi, yonlendirme ayiklama.
  */
 #include <errno.h>
 #include <stdio.h>
@@ -10,7 +10,26 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "builtins.h"
 #include "shell.h"
+
+/* Satirin basindaki/sonundaki bosluklari yok sayarak "exit" olup olmadigini kontrol eder. */
+static int is_exit_command(const char *line)
+{
+    const char *p = line;
+
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+        p++;
+
+    if (strncmp(p, "exit", 4) != 0)
+        return 0;
+
+    p += 4;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+        p++;
+
+    return (*p == '\0');
+}
 
 /* Satiri bosluk/tab karakterlerine gore parcalar; arguman sayisini doner.
  * MAX_ARGS asilirsa -1 doner. */
@@ -38,6 +57,7 @@ int shell_execute_line(const char *line)
     char *copy;
     char *argv[MAX_ARGS + 1];
     int argc;
+    builtin_fn fn;
     pid_t pid;
     int status = 0;
     pid_t waited;
@@ -57,6 +77,8 @@ int shell_execute_line(const char *line)
         return (argc < 0) ? 1 : 0;
     }
 
+    fn = builtin_lookup(argv[0]);
+
     fflush(stdout);
     fflush(stderr);
 
@@ -68,9 +90,22 @@ int shell_execute_line(const char *line)
     }
 
     if (pid == 0) {
+        if (fn != NULL) {
+            int rc = fn(argc, argv);
+            fflush(stdout);
+            fflush(stderr);
+            _exit(rc);
+        }
+
         execvp(argv[0], argv);
+        if (errno == ENOENT) {
+            fprintf(stderr, "minishell: %s: command not found\n", argv[0]);
+            fflush(stderr);
+            _exit(127);
+        }
         perror(argv[0]);
-        _exit(127);
+        fflush(stderr);
+        _exit(126);
     }
 
     do {
@@ -103,7 +138,7 @@ void shell_loop(void)
             break;                       /* EOF (Ctrl-D) */
         }
         line[strcspn(line, "\n")] = '\0';
-        if (strcmp(line, "exit") == 0)
+        if (is_exit_command(line))
             break;
         shell_execute_line(line);
     }
