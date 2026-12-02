@@ -114,6 +114,7 @@ int builtin_myumask(int argc, char **argv)
     char demo[64];
     struct stat st;
     int fd;
+    int result = 0;
 
     if (argc == 1) {
         old_mask = umask(0);
@@ -151,11 +152,17 @@ int builtin_myumask(int argc, char **argv)
     }
     printf("istenen izin: 0666 -> olusan dosyanin izni: %04o\n",
            (unsigned)(st.st_mode & 0777));
-    if (close(fd) == -1)
+
+    /* Temizlik: ikisini de dene, biri bile basarisizsa 1 don. */
+    if (close(fd) == -1) {
         fprintf(stderr, "myumask: close: %s\n", strerror(errno));
-    if (unlink(demo) == -1)
+        result = 1;
+    }
+    if (unlink(demo) == -1) {
         fprintf(stderr, "myumask: %s silinemedi: %s\n", demo, strerror(errno));
-    return 0;
+        result = 1;
+    }
+    return result;
 }
 
 /* myunlink dosya: dosya adini dizinden kaldirir. Baska hard link ya da
