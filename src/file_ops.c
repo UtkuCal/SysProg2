@@ -227,6 +227,208 @@ static int copy_byte_syscall(int in, int out, const char *src,
     }
 }
 
+/* Tamponun n baytinin tamamini yazar. write() istenenden az yazabilir
+ * (kisa yazma); kalan kisim dongude tekrar yazilir. Hata: -1 */
+static int write_all(int fd, const unsigned char *buf, size_t n)
+{
+    while (n > 0) {
+        ssize_t w = write(fd, buf, n);
+
+        if (w == -1)
+            return -1;
+        if (w == 0) {                       /* ilerleme yok: sonsuz donguyu onle */
+            errno = EIO;
+            return -1;
+        }
+        buf += w;
+        n -= (size_t)w;
+    }
+    return 0;
+}
+
+/* Yontem B: read/write ile tamponlu kopyalama. */
+static int copy_buffered_syscall(int in, int out, size_t bufsize,
+                                 const char *src, const char *dst,
+                                 long long *copied)
+{
+    unsigned char *buf = malloc(bufsize);
+    ssize_t r;
+    int rc = 0;
+
+    *copied = 0;
+    if (buf == NULL) {
+        fprintf(stderr, "mycat_bench: tampon ayrilamadi: %s\n", strerror(errno));
+        return -1;
+    }
+    for (;;) {
+        r = read(in, buf, bufsize);
+        if (r == 0)
+            break;                          /* dosya sonu */
+        if (r == -1) {
+            fprintf(stderr, "mycat_bench: %s okunamadi: %s\n",
+                    src, strerror(errno));
+            rc = -1;
+            break;
+        }
+        if (write_all(out, buf, (size_t)r) == -1) {
+            fprintf(stderr, "mycat_bench: %s yazilamadi: %s\n",
+                    dst, strerror(errno));
+            rc = -1;
+            break;
+        }
+        *copied += r;
+    }
+    free(buf);
+    return rc;
+}
+
+/* Yontem C: fgetc/fputc ile karakter karakter kopyalama.
+ * c int olmali: char olsaydi 0xFF bayti EOF (-1) ile karisirdi. */
+static int copy_char_stdio(FILE *in, FILE *out, const char *src,
+                           const char *dst, long long *copied)
+{
+    int c;
+
+    *copied = 0;
+    while ((c = fgetc(in)) != EOF) {
+        if (fputc(c, out) == EOF) {
+            fprintf(stderr, "mycat_bench: %s yazilamadi: %s\n",
+                    dst, strerror(errno));
+            return -1;
+        }
+        (*copied)++;
+    }
+    if (ferror(in)) {                       /* EOF mu, okuma hatasi mi? */
+        fprintf(stderr, "mycat_bench: %s okunamadi: %s\n",
+                src, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
+/* Yontem D: fread/fwrite ile tamponlu kopyalama. */
+static int copy_buffered_stdio(FILE *in, FILE *out, size_t bufsize,
+                               const char *src, const char *dst,
+                               long long *copied)
+{
+    unsigned char *buf = malloc(bufsize);
+    size_t n;
+    int rc = 0;
+
+    *copied = 0;
+    if (buf == NULL) {
+        fprintf(stderr, "mycat_bench: tampon ayrilamadi: %s\n", strerror(errno));
+        return -1;
+    }
+    for (;;) {
+        n = fread(buf, 1, bufsize, in);
+        if (n > 0) {
+            if (fwrite(buf, 1, n, out) != n) {
+                fprintf(stderr, "mycat_bench: %s yazilamadi: %s\n",
+                        dst, strerror(errno));
+                rc = -1;
+                break;
+            }
+            *copied += (long long)n;
+        }
+        if (n < bufsize) {                  /* ya dosya sonu ya da hata */
+            if (ferror(in)) {
+                fprintf(stderr, "mycat_bench: %s okunamadi: %s\n",
+                        src, strerror(errno));
+                rc = -1;
+            }
+            break;
+        }
+    }
+    free(buf);
+    return rc;
+}
+
+/* A ve B: dosya tanimlayicilariyla (sistem cagrilari) kopyalar. */
+static int run_syscall_method(char method, const char *src, const char *dst,
+                              size_t bufsize, long long *copied)
+{
+    int in, out, rc;
+
+    in = open(src, O_RDONLY);
+    if (in == -1) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", src, strerror(errno));
+        return 1;
+    }
+    /* Onceki calismalardan kalan hedef her seferinde sifirlanir. */
+    out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (out == -1) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", dst, strerror(errno));
+        close(in);
+        return 1;
+    }
+
+    if (method == 'A')
+        rc = copy_byte_syscall(in, out, src, dst, copied);
+    else
+        rc = copy_buffered_syscall(in, out, bufsize, src, dst, copied);
+    rc = (rc == 0) ? 0 : 1;
+
+    if (close(in) == -1) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                src, strerror(errno));
+        rc = 1;
+    }
+    if (close(out) == -1) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                dst, strerror(errno));
+        rc = 1;
+    }
+    return rc;
+}
+
+/* C ve D: stdio akislariyla kopyalar. Tamponda kalan veri fflush ile
+ * diske yazilir ve olcum bu bosaltmayi da kapsar. */
+static int run_stdio_method(char method, const char *src, const char *dst,
+                            size_t bufsize, long long *copied)
+{
+    FILE *in, *out;
+    int rc;
+
+    in = fopen(src, "rb");
+    if (in == NULL) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", src, strerror(errno));
+        return 1;
+    }
+    out = fopen(dst, "wb");                 /* "wb" = O_CREAT | O_TRUNC */
+    if (out == NULL) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", dst, strerror(errno));
+        fclose(in);
+        return 1;
+    }
+
+    if (method == 'C')
+        rc = copy_char_stdio(in, out, src, dst, copied);
+    else
+        rc = copy_buffered_stdio(in, out, bufsize, src, dst, copied);
+    rc = (rc == 0) ? 0 : 1;
+
+    /* Yazma hatalari fclose'dan ONCE kontrol edilir. Kopyalama sirasinda
+     * hata zaten bildirildiyse ayni mesaj ikinci kez basilmaz. */
+    if (fflush(out) == EOF || ferror(out)) {
+        if (rc == 0)
+            fprintf(stderr, "mycat_bench: %s yazilamadi: %s\n",
+                    dst, strerror(errno));
+        rc = 1;
+    }
+    if (fclose(in) == EOF) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                src, strerror(errno));
+        rc = 1;
+    }
+    if (fclose(out) == EOF) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                dst, strerror(errno));
+        rc = 1;
+    }
+    return rc;
+}
+
 static void bench_usage(void)
 {
     fprintf(stderr,
@@ -243,7 +445,7 @@ int builtin_mycat_bench(int argc, char **argv)
     char method = 0;
     long bufsize = BENCH_DEFAULT_BUF;
     const char *src = NULL, *dst = NULL;
-    int in, out, rc, i;
+    int rc, i;
     long long copied = 0;
 
     /* Argumanlari elle ayristir: -m Y, -b N, sonra kaynak ve hedef. */
@@ -286,42 +488,23 @@ int builtin_mycat_bench(int argc, char **argv)
         bench_usage();
         return 1;
     }
-    if (method != 'A') {
-        fprintf(stderr, "mycat_bench: yontem %c henuz yazilmadi\n", method);
-        return 1;
-    }
 
     if (same_file(src, dst)) {
         fprintf(stderr, "mycat_bench: kaynak ve hedef ayni dosya: %s\n", dst);
         return 1;
     }
 
-    in = open(src, O_RDONLY);
-    if (in == -1) {
-        fprintf(stderr, "mycat_bench: %s: %s\n", src, strerror(errno));
-        return 1;
-    }
-    /* Onceki calismalardan kalan hedef her seferinde sifirlanir. */
-    out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (out == -1) {
-        fprintf(stderr, "mycat_bench: %s: %s\n", dst, strerror(errno));
-        close(in);
-        return 1;
-    }
+    if (method == 'A' || method == 'B')
+        rc = run_syscall_method(method, src, dst, (size_t)bufsize, &copied);
+    else
+        rc = run_stdio_method(method, src, dst, (size_t)bufsize, &copied);
 
-    rc = (copy_byte_syscall(in, out, src, dst, &copied) == 0) ? 0 : 1;
-
-    if (close(in) == -1) {
-        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
-                src, strerror(errno));
-        rc = 1;
+    if (rc == 0) {
+        if (method == 'B' || method == 'D')
+            printf("yontem %c (tampon %ld bayt): %lld bayt kopyalandi\n",
+                   method, bufsize, copied);
+        else
+            printf("yontem %c: %lld bayt kopyalandi\n", method, copied);
     }
-    if (close(out) == -1) {
-        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
-                dst, strerror(errno));
-        rc = 1;
-    }
-    if (rc == 0)
-        printf("yontem %c: %lld bayt kopyalandi\n", method, copied);
     return rc;
 }
