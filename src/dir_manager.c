@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 
 #include "dir_manager.h"
 
@@ -256,6 +257,63 @@ static char *du_join_path(const char *directory, const char *name)
     return path;
 }
 
+typedef struct {
+    dev_t device;
+    ino_t inode;
+} InodeKey;
+
+typedef struct {
+    InodeKey *items;
+    size_t count;
+    size_t capacity;
+} InodeSet;
+
+/*
+ * Yeni kayit: 1
+ * Daha once gorulmus: 0
+ * Bellek veya kapasite hatasi: -1
+ */
+static int du_track_inode(InodeSet *set, dev_t device, ino_t inode)
+{
+    for (size_t i = 0; i < set->count; ++i) {
+        if (set->items[i].device == device &&
+            set->items[i].inode == inode) {
+            return 0;
+        }
+    }
+
+    if (set->count == set->capacity) {
+        if (set->capacity > SIZE_MAX / 2) {
+            errno = EOVERFLOW;
+            return -1;
+        }
+
+        size_t new_capacity =
+            (set->capacity == 0) ? 16 : set->capacity * 2;
+
+        if (new_capacity > SIZE_MAX / sizeof(*set->items)) {
+            errno = EOVERFLOW;
+            return -1;
+        }
+
+        InodeKey *new_items = realloc(
+            set->items, new_capacity * sizeof(*set->items));
+
+        if (new_items == NULL) {
+            return -1;
+        }
+
+        set->items = new_items;
+        set->capacity = new_capacity;
+    }
+
+    set->items[set->count].device = device;
+    set->items[set->count].inode = inode;
+    set->count++;
+
+    return 1;
+}
+
 int builtin_mydu(int argc, char **argv)
 {
     if (argc < 1 || argc > 2) {
@@ -277,15 +335,26 @@ int builtin_mydu(int argc, char **argv)
     }
 
     DirectoryQueue queue = {0};
+    InodeSet seen_files = {0};
+    InodeSet seen_directories = {0};
+
     DIR *directory = NULL;
     uintmax_t total = 0;
     int result = 0;
+
+    if (du_track_inode(&seen_directories,
+                       root_info.st_dev, root_info.st_ino) == -1) {
+        perror("mydu: dizin inode takibi");
+        result = 1;
+        goto cleanup;
+    }
 
     char *root_copy = strdup(root);
 
     if (root_copy == NULL) {
         perror("mydu: strdup");
-        return 1;
+        result = 1;
+        goto cleanup;
     }
 
     if (du_enqueue(&queue, root_copy) == -1) {
@@ -300,7 +369,6 @@ int builtin_mydu(int argc, char **argv)
         const char *current_path = queue.paths[current_index];
         struct stat directory_info;
 
-        /* Kuyruktaki yol artik symlink ise onu takip etme. */
         if (lstat(current_path, &directory_info) == -1) {
             perror(current_path);
             result = 1;
@@ -360,6 +428,27 @@ int builtin_mydu(int argc, char **argv)
                             continue;
                         }
 
+                        /*
+                         * Birden fazla hard link'i olan dosyalari takip et.
+                         * Tek link'li dosyalar icin listeye ekleme gerekmez.
+                         */
+                        if (info.st_nlink > 1) {
+                            int tracked = du_track_inode(
+                                &seen_files, info.st_dev, info.st_ino);
+
+                            if (tracked == -1) {
+                                perror("mydu: dosya inode takibi");
+                                free(entry_path);
+                                result = 1;
+                                goto cleanup;
+                            }
+
+                            if (tracked == 0) {
+                                free(entry_path);
+                                continue;
+                            }
+                        }
+
                         uintmax_t file_size = (uintmax_t)info.st_size;
 
                         if (file_size > UINTMAX_MAX - total) {
@@ -373,6 +462,21 @@ int builtin_mydu(int argc, char **argv)
 
                         total += file_size;
                     } else if (S_ISDIR(info.st_mode)) {
+                        int tracked = du_track_inode(
+                            &seen_directories, info.st_dev, info.st_ino);
+
+                        if (tracked == -1) {
+                            perror("mydu: dizin inode takibi");
+                            free(entry_path);
+                            result = 1;
+                            goto cleanup;
+                        }
+
+                        if (tracked == 0) {
+                            free(entry_path);
+                            continue;
+                        }
+
                         if (du_enqueue(&queue, entry_path) == -1) {
                             perror("mydu: kuyruk");
                             free(entry_path);
@@ -421,5 +525,8 @@ cleanup:
     }
 
     free_names(queue.paths, queue.count);
+    free(seen_files.items);
+    free(seen_directories.items);
+
     return result;
 }
