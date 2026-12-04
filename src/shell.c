@@ -1,7 +1,7 @@
 /*
  * Sorumlu: Ogrenci 1 (Ahmet)
- * Mini-shell ana dongusu, builtin ve dis komut calistirma.
- * TODO: tirnak destegi, yonlendirme ayiklama.
+ * Mini-shell ana dongusu, tirnak destekli tokenizer, builtin ve dis komut calistirma.
+ * TODO: yonlendirme ayiklama.
  */
 #include <errno.h>
 #include <stdio.h>
@@ -13,41 +13,83 @@
 #include "builtins.h"
 #include "shell.h"
 
+static int is_space_char(char c)
+{
+    return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
+}
+
 /* Satirin basindaki/sonundaki bosluklari yok sayarak "exit" olup olmadigini kontrol eder. */
 static int is_exit_command(const char *line)
 {
     const char *p = line;
 
-    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    while (is_space_char(*p))
         p++;
 
     if (strncmp(p, "exit", 4) != 0)
         return 0;
 
     p += 4;
-    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    while (is_space_char(*p))
         p++;
 
     return (*p == '\0');
 }
 
-/* Satiri bosluk/tab karakterlerine gore parcalar; arguman sayisini doner.
- * MAX_ARGS asilirsa -1 doner. */
+/* Satiri tek/cift tirnak destekli olarak karakter karakter parcalar.
+ * Arguman sayisini doner; kapanmamis tirnak veya MAX_ARGS asiminda -1 doner. */
 static int tokenize_line(char *buf, char **argv, int max_args)
 {
     int argc = 0;
-    char *saveptr = NULL;
-    char *tok = strtok_r(buf, " \t\r\n", &saveptr);
+    char *src = buf;
+    char *dst = buf;
 
-    while (tok != NULL) {
+    while (*src != '\0') {
+        char quote = '\0';
+
+        while (is_space_char(*src))
+            src++;
+
+        if (*src == '\0')
+            break;
+
         if (argc >= max_args) {
             fprintf(stderr, "minishell: cok fazla arguman (en fazla %d)\n",
                     max_args);
             return -1;
         }
-        argv[argc++] = tok;
-        tok = strtok_r(NULL, " \t\r\n", &saveptr);
+
+        argv[argc++] = dst;
+
+        while (*src != '\0') {
+            if (quote != '\0') {
+                if (*src == quote) {
+                    quote = '\0';
+                    src++;
+                } else {
+                    *dst++ = *src++;
+                }
+            } else {
+                if (is_space_char(*src)) {
+                    src++;
+                    break;
+                }
+                if (*src == '"' || *src == '\'') {
+                    quote = *src++;
+                } else {
+                    *dst++ = *src++;
+                }
+            }
+        }
+
+        if (quote != '\0') {
+            fprintf(stderr, "minishell: kapanmamis tirnak\n");
+            return -1;
+        }
+
+        *dst++ = '\0';
     }
+
     argv[argc] = NULL;
     return argc;
 }
