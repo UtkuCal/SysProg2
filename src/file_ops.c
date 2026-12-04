@@ -180,13 +180,148 @@ int builtin_myunlink(int argc, char **argv)
     return 0;
 }
 
-/* Henuz yazilmamis komutlar (sonraki gunler). */
-#define NOT_YET(name)                                         \
-    int builtin_##name(int argc, char **argv)                 \
-    {                                                         \
-        (void)argc; (void)argv;                               \
-        fprintf(stderr, #name ": henuz yazilmadi\n");         \
-        return 1;                                             \
+/* ------------------------------------------------------------------ */
+/* mycat_bench: I/O tamponlama benchmark'i                             */
+/* ------------------------------------------------------------------ */
+
+#define BENCH_DEFAULT_BUF 8192
+#define BENCH_MAX_BUF     (1024 * 1024)
+
+/* Kaynak ve hedef ayni dosyaysa (ayni st_dev + st_ino) 1 doner.
+ * Hedef henuz yoksa 0 doner. O_TRUNC kaynagi silmesin diye
+ * hedef acilmadan ONCE cagrilmalidir. */
+static int same_file(const char *src, const char *dst)
+{
+    struct stat s1, s2;
+
+    if (stat(src, &s1) == -1 || stat(dst, &s2) == -1)
+        return 0;
+    return s1.st_dev == s2.st_dev && s1.st_ino == s2.st_ino;
+}
+
+/* Yontem A: read/write ile bayt bayt kopyalama.
+ * Kopyalanan bayt sayisini *copied'a yazar; hata olursa -1 doner. */
+static int copy_byte_syscall(int in, int out, const char *src,
+                             const char *dst, long long *copied)
+{
+    unsigned char c;
+    ssize_t r, w;
+
+    *copied = 0;
+    for (;;) {
+        r = read(in, &c, 1);
+        if (r == 0)
+            return 0;                       /* dosya sonu */
+        if (r == -1) {
+            fprintf(stderr, "mycat_bench: %s okunamadi: %s\n",
+                    src, strerror(errno));
+            return -1;
+        }
+        w = write(out, &c, 1);
+        if (w != 1) {
+            fprintf(stderr, "mycat_bench: %s yazilamadi: %s\n",
+                    dst, w == -1 ? strerror(errno) : "eksik yazma");
+            return -1;
+        }
+        (*copied)++;
+    }
+}
+
+static void bench_usage(void)
+{
+    fprintf(stderr,
+            "kullanim: mycat_bench -m A|B|C|D [-b tampon] kaynak hedef\n"
+            "  A: read/write 1 bayt      B: read/write tamponlu\n"
+            "  C: fgetc/fputc            D: fread/fwrite tamponlu\n"
+            "  tampon: 1..%d bayt (B ve D icin, varsayilan %d)\n",
+            BENCH_MAX_BUF, BENCH_DEFAULT_BUF);
+}
+
+/* mycat_bench -m A|B|C|D [-b tampon] kaynak hedef */
+int builtin_mycat_bench(int argc, char **argv)
+{
+    char method = 0;
+    long bufsize = BENCH_DEFAULT_BUF;
+    const char *src = NULL, *dst = NULL;
+    int in, out, rc, i;
+    long long copied = 0;
+
+    /* Argumanlari elle ayristir: -m Y, -b N, sonra kaynak ve hedef. */
+    for (i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
+            const char *m = argv[++i];
+            if (strlen(m) != 1 || strchr("ABCD", m[0]) == NULL) {
+                fprintf(stderr, "mycat_bench: gecersiz yontem: %s\n", m);
+                bench_usage();
+                return 1;
+            }
+            method = m[0];
+        } else if (strcmp(argv[i], "-b") == 0 && i + 1 < argc) {
+            char *end;
+            errno = 0;
+            bufsize = strtol(argv[++i], &end, 10);
+            if (errno != 0 || *end != '\0' || end == argv[i] ||
+                bufsize < 1 || bufsize > BENCH_MAX_BUF) {
+                fprintf(stderr, "mycat_bench: gecersiz tampon boyutu: %s\n",
+                        argv[i]);
+                bench_usage();
+                return 1;
+            }
+        } else if (argv[i][0] == '-') {
+            fprintf(stderr, "mycat_bench: bilinmeyen ya da eksik secenek: %s\n",
+                    argv[i]);
+            bench_usage();
+            return 1;
+        } else if (src == NULL) {
+            src = argv[i];
+        } else if (dst == NULL) {
+            dst = argv[i];
+        } else {
+            fprintf(stderr, "mycat_bench: fazla arguman: %s\n", argv[i]);
+            bench_usage();
+            return 1;
+        }
+    }
+    if (method == 0 || src == NULL || dst == NULL) {
+        bench_usage();
+        return 1;
+    }
+    if (method != 'A') {
+        fprintf(stderr, "mycat_bench: yontem %c henuz yazilmadi\n", method);
+        return 1;
     }
 
-NOT_YET(mycat_bench)
+    if (same_file(src, dst)) {
+        fprintf(stderr, "mycat_bench: kaynak ve hedef ayni dosya: %s\n", dst);
+        return 1;
+    }
+
+    in = open(src, O_RDONLY);
+    if (in == -1) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", src, strerror(errno));
+        return 1;
+    }
+    /* Onceki calismalardan kalan hedef her seferinde sifirlanir. */
+    out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (out == -1) {
+        fprintf(stderr, "mycat_bench: %s: %s\n", dst, strerror(errno));
+        close(in);
+        return 1;
+    }
+
+    rc = (copy_byte_syscall(in, out, src, dst, &copied) == 0) ? 0 : 1;
+
+    if (close(in) == -1) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                src, strerror(errno));
+        rc = 1;
+    }
+    if (close(out) == -1) {
+        fprintf(stderr, "mycat_bench: %s kapatilamadi: %s\n",
+                dst, strerror(errno));
+        rc = 1;
+    }
+    if (rc == 0)
+        printf("yontem %c: %lld bayt kopyalandi\n", method, copied);
+    return rc;
+}
