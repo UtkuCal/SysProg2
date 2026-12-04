@@ -191,11 +191,235 @@ cleanup:
     return result;
 }
 
+typedef struct {
+    char **paths;
+    size_t count;
+    size_t capacity;
+    size_t next;
+} DirectoryQueue;
+
+/* Basariliysa verilen yolun sahipligi kuyruga gecer. */
+static int du_enqueue(DirectoryQueue *queue, char *path)
+{
+    if (queue->count == queue->capacity) {
+        if (queue->capacity > SIZE_MAX / 2) {
+            errno = EOVERFLOW;
+            return -1;
+        }
+
+        size_t new_capacity =
+            (queue->capacity == 0) ? 16 : queue->capacity * 2;
+
+        if (new_capacity > SIZE_MAX / sizeof(*queue->paths)) {
+            errno = EOVERFLOW;
+            return -1;
+        }
+
+        char **new_paths = realloc(
+            queue->paths, new_capacity * sizeof(*queue->paths));
+
+        if (new_paths == NULL) {
+            return -1;
+        }
+
+        queue->paths = new_paths;
+        queue->capacity = new_capacity;
+    }
+
+    queue->paths[queue->count++] = path;
+    return 0;
+}
+
+static char *du_join_path(const char *directory, const char *name)
+{
+    size_t directory_len = strlen(directory);
+    size_t name_len = strlen(name);
+
+    if (directory_len > SIZE_MAX - 2 ||
+        name_len > SIZE_MAX - directory_len - 2) {
+        errno = EOVERFLOW;
+        return NULL;
+    }
+
+    size_t size = directory_len + name_len + 2;
+    char *path = malloc(size);
+
+    if (path == NULL) {
+        return NULL;
+    }
+
+    const char *separator =
+        (directory_len > 0 && directory[directory_len - 1] == '/')
+        ? "" : "/";
+
+    snprintf(path, size, "%s%s%s", directory, separator, name);
+    return path;
+}
+
 int builtin_mydu(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
+    if (argc < 1 || argc > 2) {
+        fprintf(stderr, "Kullanim: mydu [dizin]\n");
+        return 1;
+    }
 
-    fprintf(stderr, "mydu: henuz yazilmadi\n");
-    return 1;
+    const char *root = (argc == 2) ? argv[1] : ".";
+    struct stat root_info;
+
+    if (lstat(root, &root_info) == -1) {
+        perror(root);
+        return 1;
+    }
+
+    if (!S_ISDIR(root_info.st_mode)) {
+        fprintf(stderr, "mydu: %s: dizin degil\n", root);
+        return 1;
+    }
+
+    DirectoryQueue queue = {0};
+    DIR *directory = NULL;
+    uintmax_t total = 0;
+    int result = 0;
+
+    char *root_copy = strdup(root);
+
+    if (root_copy == NULL) {
+        perror("mydu: strdup");
+        return 1;
+    }
+
+    if (du_enqueue(&queue, root_copy) == -1) {
+        perror("mydu: kuyruk");
+        free(root_copy);
+        result = 1;
+        goto cleanup;
+    }
+
+    while (queue.next < queue.count) {
+        size_t current_index = queue.next++;
+        const char *current_path = queue.paths[current_index];
+        struct stat directory_info;
+
+        /* Kuyruktaki yol artik symlink ise onu takip etme. */
+        if (lstat(current_path, &directory_info) == -1) {
+            perror(current_path);
+            result = 1;
+        } else if (!S_ISDIR(directory_info.st_mode)) {
+            fprintf(stderr, "mydu: %s: dizin degil\n", current_path);
+            result = 1;
+        } else {
+            directory = opendir(current_path);
+
+            if (directory == NULL) {
+                perror(current_path);
+                result = 1;
+            } else {
+                for (;;) {
+                    errno = 0;
+                    struct dirent *entry = readdir(directory);
+
+                    if (entry == NULL) {
+                        if (errno != 0) {
+                            perror(current_path);
+                            result = 1;
+                        }
+
+                        break;
+                    }
+
+                    if (strcmp(entry->d_name, ".") == 0 ||
+                        strcmp(entry->d_name, "..") == 0) {
+                        continue;
+                    }
+
+                    char *entry_path = du_join_path(
+                        current_path, entry->d_name);
+
+                    if (entry_path == NULL) {
+                        perror("mydu: yol olusturma");
+                        result = 1;
+                        goto cleanup;
+                    }
+
+                    struct stat info;
+
+                    if (lstat(entry_path, &info) == -1) {
+                        perror(entry_path);
+                        free(entry_path);
+                        result = 1;
+                        continue;
+                    }
+
+                    if (S_ISREG(info.st_mode)) {
+                        if (info.st_size < 0) {
+                            fprintf(stderr,
+                                    "mydu: %s: gecersiz dosya boyutu\n",
+                                    entry_path);
+                            free(entry_path);
+                            result = 1;
+                            continue;
+                        }
+
+                        uintmax_t file_size = (uintmax_t)info.st_size;
+
+                        if (file_size > UINTMAX_MAX - total) {
+                            fprintf(stderr,
+                                    "mydu: %s: toplam boyut tasmasi\n",
+                                    entry_path);
+                            free(entry_path);
+                            result = 1;
+                            goto cleanup;
+                        }
+
+                        total += file_size;
+                    } else if (S_ISDIR(info.st_mode)) {
+                        if (du_enqueue(&queue, entry_path) == -1) {
+                            perror("mydu: kuyruk");
+                            free(entry_path);
+                            result = 1;
+                            goto cleanup;
+                        }
+
+                        /* Yol artik kuyrugun sorumlulugunda. */
+                        continue;
+                    }
+
+                    /* Symlink ve diger dosya turleri sayilmaz. */
+                    free(entry_path);
+                }
+
+                int close_result = closedir(directory);
+                directory = NULL;
+
+                if (close_result == -1) {
+                    perror(current_path);
+                    result = 1;
+                }
+            }
+        }
+
+        free(queue.paths[current_index]);
+        queue.paths[current_index] = NULL;
+    }
+
+    if (result != 0) {
+        fprintf(stderr,
+                "mydu: hatalar nedeniyle toplam eksik olabilir\n");
+    }
+
+    if (printf("%ju bayt\n", total) < 0) {
+        perror("mydu: cikti");
+        result = 1;
+    }
+
+cleanup:
+    if (directory != NULL) {
+        if (closedir(directory) == -1) {
+            perror("mydu: closedir");
+            result = 1;
+        }
+    }
+
+    free_names(queue.paths, queue.count);
+    return result;
 }
