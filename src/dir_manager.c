@@ -316,12 +316,39 @@ static int du_track_inode(InodeSet *set, dev_t device, ino_t inode)
 
 int builtin_mydu(int argc, char **argv)
 {
-    if (argc < 1 || argc > 2) {
-        fprintf(stderr, "Kullanim: mydu [dizin]\n");
+    if (argc < 1 || argc > 3) {
+        fprintf(stderr, "Kullanim: mydu [-n] [dizin]\n");
         return 1;
     }
 
-    const char *root = (argc == 2) ? argv[1] : ".";
+    int track_hardlinks = 1;
+    int arg_index = 1;
+    const char *root = ".";
+
+    if (arg_index < argc && strcmp(argv[arg_index], "-n") == 0) {
+        track_hardlinks = 0;
+        arg_index++;
+    }
+
+    if (arg_index < argc) {
+        /*
+         * Secenekler dizinden once gelmeli.
+         * '-' ile baslayan dizinler ./-dizin seklinde verilebilir.
+         */
+        if (argv[arg_index][0] == '-') {
+            fprintf(stderr, "Kullanim: mydu [-n] [dizin]\n");
+            return 1;
+        }
+
+        root = argv[arg_index];
+        arg_index++;
+    }
+
+    if (arg_index != argc) {
+        fprintf(stderr, "Kullanim: mydu [-n] [dizin]\n");
+        return 1;
+    }
+
     struct stat root_info;
 
     if (lstat(root, &root_info) == -1) {
@@ -342,6 +369,7 @@ int builtin_mydu(int argc, char **argv)
     uintmax_t total = 0;
     int result = 0;
 
+    /* Dizin takibi -n seceneginde de acik kalir. */
     if (du_track_inode(&seen_directories,
                        root_info.st_dev, root_info.st_ino) == -1) {
         perror("mydu: dizin inode takibi");
@@ -429,10 +457,10 @@ int builtin_mydu(int argc, char **argv)
                         }
 
                         /*
-                         * Birden fazla hard link'i olan dosyalari takip et.
-                         * Tek link'li dosyalar icin listeye ekleme gerekmez.
+                         * Varsayilan: hard link'li dosyayi bir kez say.
+                         * -n: dosya inode takibini atla, her ismi say.
                          */
-                        if (info.st_nlink > 1) {
+                        if (track_hardlinks && info.st_nlink > 1) {
                             int tracked = du_track_inode(
                                 &seen_files, info.st_dev, info.st_ino);
 
@@ -462,6 +490,10 @@ int builtin_mydu(int argc, char **argv)
 
                         total += file_size;
                     } else if (S_ISDIR(info.st_mode)) {
+                        /*
+                         * Ayni dizinin tekrar kuyruga girmesini onle.
+                         * Bu kontrol -n seceneginden etkilenmez.
+                         */
                         int tracked = du_track_inode(
                             &seen_directories, info.st_dev, info.st_ino);
 
@@ -511,7 +543,10 @@ int builtin_mydu(int argc, char **argv)
                 "mydu: hatalar nedeniyle toplam eksik olabilir\n");
     }
 
-    if (printf("%ju bayt\n", total) < 0) {
+    if (printf("%ju bayt (%.2f KiB, %.2f MiB)\n",
+               total,
+               (double)total / 1024.0,
+               (double)total / (1024.0 * 1024.0)) < 0) {
         perror("mydu: cikti");
         result = 1;
     }
