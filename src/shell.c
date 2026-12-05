@@ -2,9 +2,9 @@
  * Sorumlu: Ogrenci 1 (Ahmet)
  * Mini-shell ana dongusu, tirnak ve yonlendirme destekli tokenizer,
  * builtin ve dis komut calistirma.
- * TODO: 2>, 2>&1, N> yonlendirmeleri.
  */
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,19 +20,43 @@
 
 typedef enum {
     TOK_WORD,
-    TOK_REDIR_OUT,     /* >  */
-    TOK_REDIR_APPEND,  /* >> */
-    TOK_REDIR_IN       /* <  */
+    TOK_REDIR_OUT,     /* >              */
+    TOK_REDIR_APPEND,  /* >>  veya N>>   */
+    TOK_REDIR_IN,      /* <              */
+    TOK_REDIR_FD_OUT,  /* N>  (2> dahil) */
+    TOK_REDIR_DUP      /* N>& (2>&1) / >& */
 } token_kind;
 
 typedef struct {
     token_kind kind;
+    int fd;
     char *text;
 } token;
 
 static int is_space_char(char c)
 {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
+}
+
+/* Yalnizca rakamlardan olusan negatif olmayan fd numarasini cozer. Hata: -1. */
+static int parse_nonneg_fd(const char *s, size_t len, int *out_fd)
+{
+    long val = 0;
+
+    if (len == 0)
+        return -1;
+
+    for (size_t i = 0; i < len; i++) {
+        if (s[i] < '0' || s[i] > '9')
+            return -1;
+        int d = s[i] - '0';
+        if (val > (INT_MAX - d) / 10)
+            return -1;
+        val = val * 10 + d;
+    }
+
+    *out_fd = (int)val;
+    return 0;
 }
 
 /* Satirin basindaki/sonundaki bosluklari yok sayarak "exit" olup olmadigini kontrol eder. */
@@ -54,9 +78,9 @@ static int is_exit_command(const char *line)
 }
 
 /* Satiri karakter karakter token'lara ayirir.
- * Tirnak disindaki >, >>, < ayri operator token'i olur; tirnak icindekiler
- * normal kelime (TOK_WORD) olarak kalir.
- * Hata durumunda (kapanmamis tirnak veya token siniri asimi) -1 doner. */
+ * Tirnak disindaki >, >>, <, N>, N>>, N>&M ayri operator token'i olur;
+ * tirnak icindekiler normal kelime (TOK_WORD) olarak kalir.
+ * Hata durumunda (kapanmamis tirnak, gecersiz fd veya token siniri asimi) -1 doner. */
 static int tokenize_line(const char *line, char *out_buf,
                          token *tokens, int max_tokens)
 {
@@ -79,14 +103,59 @@ static int tokenize_line(const char *line, char *out_buf,
             return -1;
         }
 
+        if ((ntok == 0 || tokens[ntok - 1].kind == TOK_WORD) &&
+            *src >= '0' && *src <= '9') {
+            const char *p = src;
+
+            while (*p >= '0' && *p <= '9')
+                p++;
+
+            if (*p == '>') {
+                int fd_num = 0;
+                if (parse_nonneg_fd(src, (size_t)(p - src), &fd_num) == -1) {
+                    fprintf(stderr,
+                            "minishell: sozdizimi hatasi: gecersiz fd numarasi\n");
+                    return -1;
+                }
+                if (p[1] == '&') {
+                    tokens[ntok].kind = TOK_REDIR_DUP;
+                    tokens[ntok].fd = fd_num;
+                    tokens[ntok].text = NULL;
+                    ntok++;
+                    src = p + 2;
+                } else if (p[1] == '>') {
+                    tokens[ntok].kind = TOK_REDIR_APPEND;
+                    tokens[ntok].fd = fd_num;
+                    tokens[ntok].text = NULL;
+                    ntok++;
+                    src = p + 2;
+                } else {
+                    tokens[ntok].kind = TOK_REDIR_FD_OUT;
+                    tokens[ntok].fd = fd_num;
+                    tokens[ntok].text = NULL;
+                    ntok++;
+                    src = p + 1;
+                }
+                continue;
+            }
+        }
+
         if (*src == '>') {
-            if (src[1] == '>') {
+            if (src[1] == '&') {
+                tokens[ntok].kind = TOK_REDIR_DUP;
+                tokens[ntok].fd = STDOUT_FILENO;
+                tokens[ntok].text = NULL;
+                ntok++;
+                src += 2;
+            } else if (src[1] == '>') {
                 tokens[ntok].kind = TOK_REDIR_APPEND;
+                tokens[ntok].fd = STDOUT_FILENO;
                 tokens[ntok].text = NULL;
                 ntok++;
                 src += 2;
             } else {
                 tokens[ntok].kind = TOK_REDIR_OUT;
+                tokens[ntok].fd = STDOUT_FILENO;
                 tokens[ntok].text = NULL;
                 ntok++;
                 src++;
@@ -96,6 +165,7 @@ static int tokenize_line(const char *line, char *out_buf,
 
         if (*src == '<') {
             tokens[ntok].kind = TOK_REDIR_IN;
+            tokens[ntok].fd = STDIN_FILENO;
             tokens[ntok].text = NULL;
             ntok++;
             src++;
@@ -103,6 +173,7 @@ static int tokenize_line(const char *line, char *out_buf,
         }
 
         tokens[ntok].kind = TOK_WORD;
+        tokens[ntok].fd = -1;
         tokens[ntok].text = dst;
         ntok++;
 
@@ -156,6 +227,37 @@ static int parse_tokens(const token *tokens, int ntok,
             continue;
         }
 
+        if (tokens[i].kind == TOK_REDIR_DUP) {
+            int src_fd = -1;
+
+            if (i + 1 >= ntok) {
+                fprintf(stderr,
+                        "minishell: sozdizimi hatasi: yonlendirme icin hedef fd eksik\n");
+                return -1;
+            }
+            if (tokens[i + 1].kind != TOK_WORD ||
+                parse_nonneg_fd(tokens[i + 1].text, strlen(tokens[i + 1].text),
+                                &src_fd) == -1) {
+                fprintf(stderr,
+                        "minishell: sozdizimi hatasi: gecersiz fd numarasi\n");
+                return -1;
+            }
+            if (rc >= max_redirs) {
+                fprintf(stderr,
+                        "minishell: cok fazla yonlendirme (en fazla %d)\n",
+                        max_redirs);
+                return -1;
+            }
+
+            redirection *r = &redirs[rc++];
+            r->type = REDIR_DUP;
+            r->fd = tokens[i].fd;
+            r->dup_from = src_fd;
+            r->path = NULL;
+            i++;
+            continue;
+        }
+
         if (i + 1 >= ntok) {
             fprintf(stderr,
                     "minishell: sozdizimi hatasi: yonlendirme icin dosya adi eksik\n");
@@ -173,23 +275,25 @@ static int parse_tokens(const token *tokens, int ntok,
         }
 
         redirection *r = &redirs[rc++];
+        r->fd = tokens[i].fd;
         r->dup_from = -1;
         r->path = tokens[i + 1].text;
 
         switch (tokens[i].kind) {
         case TOK_REDIR_OUT:
             r->type = REDIR_OUT;
-            r->fd = STDOUT_FILENO;
             break;
         case TOK_REDIR_APPEND:
             r->type = REDIR_APPEND;
-            r->fd = STDOUT_FILENO;
             break;
         case TOK_REDIR_IN:
             r->type = REDIR_IN;
-            r->fd = STDIN_FILENO;
+            break;
+        case TOK_REDIR_FD_OUT:
+            r->type = REDIR_FD_OUT;
             break;
         case TOK_WORD:
+        case TOK_REDIR_DUP:
             break;
         }
         i++;
