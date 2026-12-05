@@ -114,10 +114,10 @@ for c in $CASES; do
         n=$((n + 1))
         rm -f "$DST"
         if [ "$m" = "B" ] || [ "$m" = "D" ]; then
-            cmd="mycat_bench -m $m -b $b $SRC $DST"
+            cmd="mycat_bench -m $m -b $b \"$SRC\" \"$DST\""
             label="$m ($b B)"
         else
-            cmd="mycat_bench -m $m $SRC $DST"
+            cmd="mycat_bench -m $m \"$SRC\" \"$DST\""
             label="$m"
         fi
         printf '[%2d/%d] %-12s tekrar %d ... ' "$n" "$total" "$label" "$r"
