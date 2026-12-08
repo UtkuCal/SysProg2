@@ -1,0 +1,13 @@
+case: n1000_d5_permission
+repeat: 1
+minishell_returncode: 0
+real_s: 0.004432
+user_s: 0.002557
+sys_s: 0.001687
+
+--- stdout ---
+minishell$ 213504 bayt (208.50 KiB, 0.20 MiB)
+minishell$ 
+--- stderr ---
+/tmp/sysprog2_e2_9ja332co/n1000_d5_permission/d1/d2/d3/d4/d5: Permission denied
+mydu: hatalar nedeniyle toplam eksik olabilir
