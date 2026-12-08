@@ -1,0 +1,11 @@
+case: n10000_d10
+repeat: 1
+minishell_returncode: 0
+real_s: 0.032292
+user_s: 0.001382
+sys_s: 0.030283
+
+--- stdout ---
+minishell$ 2560000 bayt (2500.00 KiB, 2.44 MiB)
+minishell$ 
+--- stderr ---

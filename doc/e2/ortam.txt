@@ -1,0 +1,63 @@
+tarih: 2026-12-08T14:30:42.304270+03:00
+platform: Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43
+cekirdek: 6.6.87.2-microsoft-standard-WSL2
+python: 3.14.4
+uid: 1000
+git_commit: 021578ef02f60540b4f6fa20bf3ae1ee81461212
+git_status:
+?? .vscode/
+?? doc/e2/
+minishell_sha256: 80775949248597f4748a874f4eb047467119c56775efbd36e9788033ffcea901
+cikti_dosya_sistemi:
+Filesystem     Type  1K-blocks    Used Available Use% Mounted on
+/dev/sdd       ext4 1055762868 7671160 994388236   1% /
+cpu:
+Architecture:                         x86_64
+CPU op-mode(s):                       32-bit, 64-bit
+Address sizes:                        48 bits physical, 48 bits virtual
+Byte Order:                           Little Endian
+CPU(s):                               16
+On-line CPU(s) list:                  0-15
+Vendor ID:                            AuthenticAMD
+Model name:                           AMD Ryzen 7 8845HS w/ Radeon 780M Graphics
+CPU family:                           25
+Model:                                117
+Thread(s) per core:                   2
+Core(s) per socket:                   8
+Socket(s):                            1
+Stepping:                             2
+BogoMIPS:                             7585.83
+Flags:                                fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl tsc_reliable nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx512_bf16 clzero xsaveerptr arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm
+Virtualization:                       AMD-V
+Hypervisor vendor:                    Microsoft
+Virtualization type:                  full
+L1d cache:                            256 KiB (8 instances)
+L1i cache:                            256 KiB (8 instances)
+L2 cache:                             8 MiB (8 instances)
+L3 cache:                             16 MiB (1 instance)
+NUMA node(s):                         1
+NUMA node0 CPU(s):                    0-15
+Vulnerability Gather data sampling:   Not affected
+Vulnerability Itlb multihit:          Not affected
+Vulnerability L1tf:                   Not affected
+Vulnerability Mds:                    Not affected
+Vulnerability Meltdown:               Not affected
+Vulnerability Mmio stale data:        Not affected
+Vulnerability Reg file data sampling: Not affected
+Vulnerability Retbleed:               Not affected
+Vulnerability Spec rstack overflow:   Vulnerable: Safe RET, no microcode
+Vulnerability Spec store bypass:      Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:             Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:             Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                  Not affected
+Vulnerability Tsx async abort:        Not affected
+bellek:
+total        used        free      shared  buff/cache   available
+Mem:           7.4Gi       537Mi       6.5Gi       3.5Mi       545Mi       6.9Gi
+Swap:          2.0Gi          0B       2.0Gi
+tekrar: 3
+her_dosyanin_boyutu: 256 bayt
+locale: LC_ALL=C
+test_agaci_dosya_sistemi:
+Filesystem     Type  1K-blocks  Used Available Use% Mounted on
+tmpfs          tmpfs   3866716     0   3866716   0% /tmp
