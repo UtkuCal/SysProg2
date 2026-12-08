@@ -153,6 +153,12 @@ t10b() (
         echo "summary.csv veya ortam.txt olusmadi"
         return 1
     fi
+    # Sartname 4.6: her durum ayri hedef dosyaya yazmali.
+    if [ "$(find bo -name 'dst_*.bin' | wc -l)" -ne 10 ]; then
+        echo "her durum icin ayri hedef dosya (10 adet dst_*.bin) bekleniyordu"
+        ls bo
+        return 1
+    fi
     return 0
 )
 check "10 - olcum sonuclari kaydediliyor" t10b

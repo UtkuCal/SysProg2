@@ -6,6 +6,9 @@
 # 10 durumu (A, C ve B/D icin 128 B, 1 KiB, 8 KiB, 64 KiB) her biri
 # REPEATS kez bash'in time komutuyla minishell uzerinden calistirir, her
 # kopyayi cmp ile kaynakla karsilastirir ve sonuclari CSV'ye yazar.
+# Sartname 4.6 geregi her durum ayri bir hedef dosyaya yazar
+# (dst_<yontem>_<tampon>.bin); onceki calismadan kalan hedef her olcumden
+# once silinip yeniden olusturulur.
 #
 # Kullanim (proje kok dizininden):
 #   bash tests/run_bench.sh                # 20 MiB, 3 tekrar (rapor icin)
@@ -20,6 +23,7 @@
 #   results.csv  her calistirma: yontem,tampon,tekrar,real_s,user_s,sys_s,dogru
 #   summary.csv  her durumun ortalamasi
 #   ortam.txt    olcum ortami (isletim sistemi, dosya sistemi, CPU, ...)
+#   dst_*.bin    her durumun kopyasi (son tekrar), dogrulama icin saklanir
 #
 # Olcum yontemi: bash'in time komutu (TIMEFORMAT='%3R %3U %3S').
 # Olculen sey "printf ... | minishell" komutunun tamami, yani minishell'in
@@ -43,7 +47,7 @@ while getopts "s:r:o:h" opt; do
         s) SIZE_MIB="$OPTARG" ;;
         r) REPEATS="$OPTARG" ;;
         o) OUT_DIR="$OPTARG" ;;
-        *) sed -n '2,22p' "$0"; exit 1 ;;
+        *) sed -n '2,26p' "$0"; exit 1 ;;
     esac
 done
 
@@ -66,7 +70,6 @@ fi
 mkdir -p "$OUT_DIR" || exit 1
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 SRC="$OUT_DIR/src_${SIZE_MIB}MiB.bin"
-DST="$OUT_DIR/dst.bin"
 RESULTS="$OUT_DIR/results.csv"
 SUMMARY="$OUT_DIR/summary.csv"
 ENVFILE="$OUT_DIR/ortam.txt"
@@ -94,6 +97,7 @@ fi
     echo "tekrar: $REPEATS"
     echo "olcum: bash time (TIMEFORMAT='%3R %3U %3S', milisaniye cozunurluk)"
     echo "olculen komut: printf 'mycat_bench ...\\nexit\\n' | minishell"
+    echo "hedef dosya: her durum icin ayri (dst_<yontem>_<tampon>.bin)"
 } > "$ENVFILE"
 
 # Kaynagi bir kez okuyup page cache'e al: ilk olcum disk okumasiyla
@@ -110,6 +114,7 @@ fail=0
 for c in $CASES; do
     m="${c%%:*}"
     b="${c##*:}"
+    DST="$OUT_DIR/dst_${m}_${b}.bin"
     for r in $(seq 1 "$REPEATS"); do
         n=$((n + 1))
         rm -f "$DST"
@@ -136,7 +141,7 @@ for c in $CASES; do
         echo "real ${real}s  user ${user}s  sys ${sys}s  dogru: $ok"
     done
 done
-rm -f "$DST" "$TIMEFILE"
+rm -f "$TIMEFILE"
 
 # Ortalamalar.
 awk -F, 'NR > 1 {
