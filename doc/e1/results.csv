@@ -1,0 +1,11 @@
+senaryo,komut,stdout_hedefi,stderr_hedefi,ekran_stdout,ekran_stderr,dosya_adi,dosya_icerigi,dogru
+"S01","ls var_dosya yok_dosya","terminal (fd 1)","terminal (fd 2)","var_dosya","ls: cannot access 'yok_dosya': No such file or directory","—","—","yes"
+"S02","ls var_dosya yok_dosya > out.txt","out.txt","terminal (fd 2)","(empty)","ls: cannot access 'yok_dosya': No such file or directory","out.txt","var_dosya","yes"
+"S03","ls var_dosya yok_dosya 2> err.txt","terminal (fd 1)","err.txt","var_dosya","(empty)","err.txt","ls: cannot access 'yok_dosya': No such file or directory","yes"
+"S04","ls var_dosya yok_dosya > out.txt 2>&1","out.txt","out.txt","(empty)","(empty)","out.txt","ls: cannot access 'yok_dosya': No such file or directory | var_dosya","yes"
+"S05","ls var_dosya yok_dosya 2>&1 > out.txt","out.txt","terminal (original fd 1)","ls: cannot access 'yok_dosya': No such file or directory","(empty)","out.txt","var_dosya","yes"
+"S06","ls var_dosya yok_dosya >> out.txt 2>&1","out.txt (append)","out.txt (append)","(empty)","(empty)","out.txt","header | ls: cannot access 'yok_dosya': No such file or directory | var_dosya","yes"
+"S07","echo merhaba > a.txt > b.txt","b.txt (a.txt empty)","terminal (fd 2)","(empty)","(empty)","a.txt, b.txt","a.txt: (empty); b.txt: merhaba","yes"
+"S08","sh -c 'echo merhaba >&3' 3> out3.txt","terminal (fd 1); fd 3 -> out3.txt","terminal (fd 2)","(empty)","(empty)","out3.txt","merhaba","yes"
+"S09","sh -c 'echo dokuz >&9' 9> out9.txt","terminal (fd 1); fd 9 -> out9.txt","terminal (fd 2)","(empty)","(empty)","out9.txt","dokuz","yes"
+"S10","cat < input.txt > out.txt","out.txt (stdin <- input.txt)","terminal (fd 2)","(empty)","(empty)","out.txt","satir1 | satir2","yes"

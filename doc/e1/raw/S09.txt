@@ -1,0 +1,9 @@
+=== CASE S09 ===
+COMMAND: sh -c 'echo dokuz >&9' 9> out9.txt
+VERIFIED: yes
+--- RAW STDOUT ---
+minishell$ minishell$ 
+--- CLEAN STDOUT (prompt stripped) ---
+--- RAW STDERR ---
+--- FILE SUMMARY (out9.txt) ---
+dokuz
