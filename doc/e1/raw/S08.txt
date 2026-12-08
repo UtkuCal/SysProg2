@@ -1,0 +1,9 @@
+=== CASE S08 ===
+COMMAND: sh -c 'echo merhaba >&3' 3> out3.txt
+VERIFIED: yes
+--- RAW STDOUT ---
+minishell$ minishell$ 
+--- CLEAN STDOUT (prompt stripped) ---
+--- RAW STDERR ---
+--- FILE SUMMARY (out3.txt) ---
+merhaba

@@ -1,0 +1,9 @@
+=== CASE S07 ===
+COMMAND: echo merhaba > a.txt > b.txt
+VERIFIED: yes
+--- RAW STDOUT ---
+minishell$ minishell$ 
+--- CLEAN STDOUT (prompt stripped) ---
+--- RAW STDERR ---
+--- FILE SUMMARY (a.txt, b.txt) ---
+a.txt: (empty); b.txt: merhaba

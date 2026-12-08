@@ -1,0 +1,10 @@
+tarih: 2026-12-08 17:46:52 +03
+isletim sistemi: Ubuntu 26.04.1 LTS
+cekirdek: Linux 7.2.12-orbstack-00394-gbecdd6130068 aarch64 GNU/Linux
+cpu: aarch64
+cekirdek sayisi: 9
+derleyici: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+locale: LC_ALL=C
+git commit: 5cfc0af
+minishell sha256: aae1837c9f106a0e2eb260b6942e5f0aa87338cd6ca52bb3d477dc5a52aab41c
+calistirma sekli: printf '<komut>\nexit\n' | ./minishell >raw_stdout.txt 2>raw_stderr.txt

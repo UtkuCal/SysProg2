@@ -1,0 +1,10 @@
+=== CASE S02 ===
+COMMAND: ls var_dosya yok_dosya > out.txt
+VERIFIED: yes
+--- RAW STDOUT ---
+minishell$ minishell$ 
+--- CLEAN STDOUT (prompt stripped) ---
+--- RAW STDERR ---
+ls: cannot access 'yok_dosya': No such file or directory
+--- FILE SUMMARY (out.txt) ---
+var_dosya

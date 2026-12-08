@@ -1,0 +1,9 @@
+=== CASE S10 ===
+COMMAND: cat < input.txt > out.txt
+VERIFIED: yes
+--- RAW STDOUT ---
+minishell$ minishell$ 
+--- CLEAN STDOUT (prompt stripped) ---
+--- RAW STDERR ---
+--- FILE SUMMARY (out.txt) ---
+satir1 | satir2
