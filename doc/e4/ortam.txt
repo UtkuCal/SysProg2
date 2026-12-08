@@ -1,4 +1,4 @@
-tarih: 2026-12-07 02:12:35
+tarih: 2026-12-08 14:44:59
 isletim sistemi: Ubuntu 26.04.1 LTS
 cekirdek: 6.18.58.1-microsoft-standard-WSL2
 ortam: WSL
@@ -10,3 +10,4 @@ kaynak dosya: 20 MiB (20971520 bayt)
 tekrar: 3
 olcum: bash time (TIMEFORMAT='%3R %3U %3S', milisaniye cozunurluk)
 olculen komut: printf 'mycat_bench ...\nexit\n' | minishell
+hedef dosya: her durum icin ayri (dst_<yontem>_<tampon>.bin)
