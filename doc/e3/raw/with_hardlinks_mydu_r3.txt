@@ -1,0 +1,11 @@
+tree: with_hardlinks
+mode: mydu
+repeat: 3
+expected_bytes: 6000
+observed_bytes: 6000
+minishell_returncode: 0
+
+--- stdout ---
+minishell$ 6000 bayt (5.86 KiB, 0.01 MiB)
+minishell$ 
+--- stderr ---

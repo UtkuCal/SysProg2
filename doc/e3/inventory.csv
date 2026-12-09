@@ -1,0 +1,11 @@
+tree,path,device,inode,nlink,size_bytes
+with_hardlinks,a.bin,71,242,3,1000
+with_hardlinks,a_ikinci.bin,71,242,3,1000
+with_hardlinks,alt/b.bin,71,243,1,2000
+with_hardlinks,alt/ic/a_ucuncu.bin,71,242,3,1000
+with_hardlinks,alt/ic/c.bin,71,244,1,3000
+without_hardlinks,a.bin,71,248,1,1000
+without_hardlinks,a_ikinci.bin,71,251,1,1000
+without_hardlinks,alt/b.bin,71,249,1,2000
+without_hardlinks,alt/ic/a_ucuncu.bin,71,252,1,1000
+without_hardlinks,alt/ic/c.bin,71,250,1,3000

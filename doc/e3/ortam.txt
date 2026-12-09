@@ -1,0 +1,16 @@
+tarih: 2026-12-09T09:38:44.654981+03:00
+platform: Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43
+python: 3.14.4
+git_commit: 173fde92eb8c8616191e4ba97532286c64a2f5bb
+git_status:
+M include/dir_manager.h
+ M src/dir_manager.c
+?? .vscode/
+?? doc/e3/
+minishell_sha256: 70ce7c73aff31bebb72068c812e497850ae036fb70f8bdc78f63f2f9ddcba18e
+dir_manager_sha256: aee3c57f448b6c6e44ddea199834fadea5c982030c0f563b18345cfe30caf0f8
+tekrar: 3
+locale: LC_ALL=C
+test_agaci_dosya_sistemi:
+Filesystem     Type  1K-blocks  Used Available Use% Mounted on
+tmpfs          tmpfs   3866720     0   3866720   0% /tmp

@@ -9,6 +9,16 @@
 
 #include "dir_manager.h"
 
+/* Sistem hatasini komut adi ve ilgili dosya yoluyla bildirir. */
+static void report_path_error(const char *command, const char *path)
+{
+    int saved_errno = errno;
+
+    fprintf(stderr, "%s: %s: %s\n",
+            command, path, strerror(saved_errno));
+}
+
+/* qsort icin isimleri strcmp sirasiyla karsilastirir. */
 static int compare_names(const void *left, const void *right)
 {
     const char *const *name_left = left;
@@ -17,6 +27,7 @@ static int compare_names(const void *left, const void *right)
     return strcmp(*name_left, *name_right);
 }
 
+/* Dizideki metinleri ve dizinin kendisini serbest birakir. */
 static void free_names(char **names, size_t count)
 {
     for (size_t i = 0; i < count; ++i) {
@@ -26,6 +37,11 @@ static void free_names(char **names, size_t count)
     free(names);
 }
 
+/*
+ * myls [-F] [dizin]: isimleri kopyalar, siralar ve yazdirir.
+ * -F: dizine /, symlink'e @, calistirilabilir normal dosyaya * ekler.
+ * Basarida 0, hata varsa 1 doner.
+ */
 int builtin_myls(int argc, char **argv)
 {
     if (argc < 1 || argc > 3) {
@@ -55,7 +71,7 @@ int builtin_myls(int argc, char **argv)
     DIR *directory = opendir(path);
 
     if (directory == NULL) {
-        perror(path);
+        report_path_error("myls", path);
         return 1;
     }
 
@@ -70,7 +86,7 @@ int builtin_myls(int argc, char **argv)
 
         if (entry == NULL) {
             if (errno != 0) {
-                perror(path);
+                report_path_error("myls", path);
                 goto cleanup;
             }
 
@@ -102,6 +118,10 @@ int builtin_myls(int argc, char **argv)
             capacity = new_capacity;
         }
 
+        /*
+         * readdir'in belleği sonraki cagrida degisebilecegi icin
+         * her ismin bagimsiz bir kopyasini sakla.
+         */
         names[count] = strdup(entry->d_name);
 
         if (names[count] == NULL) {
@@ -116,7 +136,7 @@ int builtin_myls(int argc, char **argv)
     directory = NULL;
 
     if (close_result == -1) {
-        perror(path);
+        report_path_error("myls", path);
         goto cleanup;
     }
 
@@ -157,8 +177,9 @@ int builtin_myls(int argc, char **argv)
 
             struct stat info;
 
+            /* lstat, symlink'in hedefini takip etmeden turunu verir. */
             if (lstat(full_path, &info) == -1) {
-                perror(full_path);
+                report_path_error("myls", full_path);
                 result = 1;
             } else if (S_ISDIR(info.st_mode)) {
                 suffix = "/";
@@ -183,7 +204,7 @@ int builtin_myls(int argc, char **argv)
 cleanup:
     if (directory != NULL) {
         if (closedir(directory) == -1) {
-            perror(path);
+            report_path_error("myls", path);
             result = 1;
         }
     }
@@ -192,6 +213,7 @@ cleanup:
     return result;
 }
 
+/* Ziyaret edilecek dizin yollarini tutan dinamik kuyruk. */
 typedef struct {
     char **paths;
     size_t count;
@@ -199,7 +221,11 @@ typedef struct {
     size_t next;
 } DirectoryQueue;
 
-/* Basariliysa verilen yolun sahipligi kuyruga gecer. */
+/*
+ * Yolu kuyruga ekler; kapasite gerekirse iki katina cikarilir.
+ * Basarida sahiplik kuyruga gecer ve 0 doner.
+ * Hatada sahiplik cagiranda kalir ve -1 doner.
+ */
 static int du_enqueue(DirectoryQueue *queue, char *path)
 {
     if (queue->count == queue->capacity) {
@@ -231,6 +257,10 @@ static int du_enqueue(DirectoryQueue *queue, char *path)
     return 0;
 }
 
+/*
+ * Dizin ve ismi birlestirip yeni bir yol ayirir.
+ * Donen bellegi cagiran serbest birakir; hatada NULL doner.
+ */
 static char *du_join_path(const char *directory, const char *name)
 {
     size_t directory_len = strlen(directory);
@@ -257,11 +287,13 @@ static char *du_join_path(const char *directory, const char *name)
     return path;
 }
 
+/* Bir dosya sistemi nesnesinin cihaz ve inode kimligi. */
 typedef struct {
     dev_t device;
     ino_t inode;
 } InodeKey;
 
+/* Gorulmus kimlikleri tutan dinamik dizi. */
 typedef struct {
     InodeKey *items;
     size_t count;
@@ -269,9 +301,8 @@ typedef struct {
 } InodeSet;
 
 /*
- * Yeni kayit: 1
- * Daha once gorulmus: 0
- * Bellek veya kapasite hatasi: -1
+ * Kimligi arar; yoksa listeye ekler.
+ * Yeni kayit icin 1, mevcut kayit icin 0, hatada -1 doner.
  */
 static int du_track_inode(InodeSet *set, dev_t device, ino_t inode)
 {
@@ -314,6 +345,13 @@ static int du_track_inode(InodeSet *set, dev_t device, ino_t inode)
     return 1;
 }
 
+/*
+ * mydu [-n] [dizin]: normal dosyalarin st_size degerlerini toplar.
+ * Kuyrukla iteratif gezer; ayni anda en fazla bir DIR* acik tutar.
+ * Symlink'leri takip etmez ve boyutlarini saymaz.
+ * -n dosya deduplikasyonunu kapatir; dizin takibi hep aciktir.
+ * Basarida 0, hata veya eksik toplam durumunda 1 doner.
+ */
 int builtin_mydu(int argc, char **argv)
 {
     if (argc < 1 || argc > 3) {
@@ -352,7 +390,7 @@ int builtin_mydu(int argc, char **argv)
     struct stat root_info;
 
     if (lstat(root, &root_info) == -1) {
-        perror(root);
+        report_path_error("mydu", root);
         return 1;
     }
 
@@ -398,7 +436,7 @@ int builtin_mydu(int argc, char **argv)
         struct stat directory_info;
 
         if (lstat(current_path, &directory_info) == -1) {
-            perror(current_path);
+            report_path_error("mydu", current_path);
             result = 1;
         } else if (!S_ISDIR(directory_info.st_mode)) {
             fprintf(stderr, "mydu: %s: dizin degil\n", current_path);
@@ -407,7 +445,7 @@ int builtin_mydu(int argc, char **argv)
             directory = opendir(current_path);
 
             if (directory == NULL) {
-                perror(current_path);
+                report_path_error("mydu", current_path);
                 result = 1;
             } else {
                 for (;;) {
@@ -416,7 +454,7 @@ int builtin_mydu(int argc, char **argv)
 
                     if (entry == NULL) {
                         if (errno != 0) {
-                            perror(current_path);
+                            report_path_error("mydu", current_path);
                             result = 1;
                         }
 
@@ -440,7 +478,7 @@ int builtin_mydu(int argc, char **argv)
                     struct stat info;
 
                     if (lstat(entry_path, &info) == -1) {
-                        perror(entry_path);
+                        report_path_error("mydu", entry_path);
                         free(entry_path);
                         result = 1;
                         continue;
@@ -458,6 +496,7 @@ int builtin_mydu(int argc, char **argv)
 
                         /*
                          * Varsayilan: hard link'li dosyayi bir kez say.
+                         * Tek link'li dosyalar icin kayit tutmak gerekmez.
                          * -n: dosya inode takibini atla, her ismi say.
                          */
                         if (track_hardlinks && info.st_nlink > 1) {
@@ -528,7 +567,7 @@ int builtin_mydu(int argc, char **argv)
                 directory = NULL;
 
                 if (close_result == -1) {
-                    perror(current_path);
+                    report_path_error("mydu", current_path);
                     result = 1;
                 }
             }
@@ -554,7 +593,7 @@ int builtin_mydu(int argc, char **argv)
 cleanup:
     if (directory != NULL) {
         if (closedir(directory) == -1) {
-            perror("mydu: closedir");
+            report_path_error("mydu", queue.paths[queue.next - 1]);
             result = 1;
         }
     }
