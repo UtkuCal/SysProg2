@@ -7,6 +7,11 @@
 #include <unistd.h>
 #include "redirection.h"
 
+/*
+ * Yonlendirme dizisini soldan saga uygular: dosya yonlendirmelerinde
+ * open + dup2 + close, N>&M yonlendirmesinde dup2(dup_from, fd) kullanir.
+ * Basarida 0, hata durumunda perror/mesaj basip -1 doner.
+ */
 int apply_redirections(const redirection *r, int count)
 {
     if (count > 0 && r == NULL)
