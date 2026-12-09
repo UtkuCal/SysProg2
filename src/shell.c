@@ -33,6 +33,7 @@ typedef struct {
     char *text;
 } token;
 
+/* Bosluk/satir sonu ayirici karakteri kontrol eder. */
 static int is_space_char(char c)
 {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
@@ -310,6 +311,31 @@ static int parse_tokens(const token *tokens, int ntok,
     return 0;
 }
 
+/*
+ * Cocuk surec _exit() ile cikmadan once yonlendirilen fd'leri (tekrarsiz)
+ * kapatir; boylece valgrind --track-fds=yes altinda acik fd uyarisi olusmaz.
+ */
+static void close_redirected_fds(const redirection *redirs, int count)
+{
+    for (int i = 0; i < count; i++) {
+        int fd = redirs[i].fd;
+        int seen = 0;
+
+        for (int j = 0; j < i; j++) {
+            if (redirs[j].fd == fd) {
+                seen = 1;
+                break;
+            }
+        }
+        if (!seen && fd >= 0)
+            close(fd);
+    }
+}
+
+/*
+ * Tek bir komut satirini parcalar, yonlendirmeleri ayiklar, cocuk surecte
+ * (builtin veya dis komut olarak) calistirir ve cikis kodunu doner.
+ */
 int shell_execute_line(const char *line)
 {
     char *out_buf;
@@ -360,6 +386,7 @@ int shell_execute_line(const char *line)
     if (pid == 0) {
         if (redir_count > 0 && apply_redirections(redirs, redir_count) == -1) {
             fflush(stderr);
+            free(out_buf);
             _exit(1);
         }
 
@@ -367,6 +394,8 @@ int shell_execute_line(const char *line)
             int rc = fn(argc, argv);
             fflush(stdout);
             fflush(stderr);
+            close_redirected_fds(redirs, redir_count);
+            free(out_buf);
             _exit(rc);
         }
 
@@ -374,10 +403,14 @@ int shell_execute_line(const char *line)
         if (errno == ENOENT) {
             fprintf(stderr, "minishell: %s: command not found\n", argv[0]);
             fflush(stderr);
+            close_redirected_fds(redirs, redir_count);
+            free(out_buf);
             _exit(127);
         }
         perror(argv[0]);
         fflush(stderr);
+        close_redirected_fds(redirs, redir_count);
+        free(out_buf);
         _exit(126);
     }
 
@@ -399,6 +432,10 @@ int shell_execute_line(const char *line)
     return 1;
 }
 
+/*
+ * Etkilesimli ana kabuk dongusu: istem basar, satir okur, exit veya EOF
+ * gelene kadar komutlari shell_execute_line() ile calistirir.
+ */
 void shell_loop(void)
 {
     char line[4096];

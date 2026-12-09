@@ -1,7 +1,11 @@
+/*
+ * Yonlendirme modulu: >, >>, <, N> (2> dahil) ve N>&M (2>&1 dahil)
+ * yonlendirme veri yapilari ve cocuk surecte uygulama arayuzu.
+ * Sorumlu: Ogrenci 1 (Ahmet)
+ */
+
 #ifndef REDIRECTION_H
 #define REDIRECTION_H
-
-/* Sorumlu: Ogrenci 1 (Ahmet) */
 
 typedef enum {
     REDIR_OUT,      /* >    */
@@ -18,7 +22,10 @@ typedef struct {
     char *path;      /* dosya adi (REDIR_DUP'ta NULL) */
 } redirection;
 
-/* Child icinde, execvp oncesi soldan saga uygulanir. Hata: -1 */
+/*
+ * Yonlendirmeleri cocuk surecinde, builtin/execvp oncesinde soldan saga
+ * uygular. Basarida 0, hata durumunda -1 doner.
+ */
 int apply_redirections(const redirection *r, int count);
 
 #endif
