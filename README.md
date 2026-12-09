@@ -1,180 +1,184 @@
-# SysProg2 — Mini-Shell ve Dosya Sistemi Analiz Aracı
+# SysProg2 — Mini-Shell and File System Analysis Tool
 
-SWE-301 Sistem Programlama, Proje 2 (2026–2027 Güz) — Sakarya Üniversitesi
+SWE-301 System Programming, Term Project 2 (2026–2027 Fall) — Sakarya University
 
-C (POSIX) ile yazılmış, yönlendirme destekli bir mini-shell ve bu shell içinden
-çalışan dosya sistemi analiz araçları. Dış kütüphane kullanılmaz.
+A mini-shell with I/O redirection and a set of file system analysis tools,
+written in C (POSIX). No external libraries are used.
 
-## Ekip ve modüller
+## Team and modules
 
-| Üye | Modül | Dosyalar | Deney |
+| Member | Module | Files | Experiment |
 |---|---|---|---|
-| Ahmet Öztürk | Mini-shell ve yönlendirme | `src/shell.c`, `src/redirection.c` | E1 (RQ1, H4) |
-| Muhammet Burak Özyurt | Dizin ve inode analizi | `src/dir_manager.c` | E2 (RQ2), E3 (RQ3, H3) |
-| Oğulcan Utku Çal | Dosya işlemleri ve benchmark | `src/file_ops.c` | E4 (RQ4, H1, H2) |
+| Ahmet Öztürk | Mini-shell and redirection | `src/shell.c`, `src/redirection.c` | E1 (RQ1, H4) |
+| Muhammet Burak Özyurt | Directory and inode analysis | `src/dir_manager.c` | E2 (RQ2), E3 (RQ3, H3) |
+| Oğulcan Utku Çal | File operations and benchmark | `src/file_ops.c` | E4 (RQ4, H1, H2) |
 
-Ortak dosyalar: `src/main.c`, `src/builtins.c`, `include/builtins.h`, `Makefile`.
+Shared files: `src/main.c`, `src/builtins.c`, `include/builtins.h`, `Makefile`.
 
-## Derleme ve çalıştırma
+## Build and run
 
-Gereksinimler: Linux (Ubuntu / WSL2 üzerinde denendi), `gcc`, `make`.
-Testler ve deney scriptleri için ayrıca `bash` ve `python3`.
+Requirements: Linux (tested on Ubuntu / WSL2), `gcc`, `make`.
+The tests and experiment scripts also need `bash` and `python3`.
 
 ```bash
-make          # minishell'i derler (-Wall -Wextra -Wpedantic, uyarısız)
-./minishell   # etkileşimli kabuğu başlatır; exit ya da Ctrl-D ile çıkılır
-make test     # otomatik testleri çalıştırır
-make clean    # derleme çıktılarını ve geçici ölçüm dosyalarını siler
+make          # builds minishell (-Wall -Wextra -Wpedantic, no warnings)
+./minishell   # starts the interactive shell; leave with exit or Ctrl-D
+make test     # runs the automated tests
+make clean    # removes build output and temporary benchmark files
 ```
 
-## Desteklenen komutlar
+## Supported commands
 
-Dış komutlar `PATH` üzerinden `execvp` ile çalıştırılır (`ls`, `cat`, `echo` ...).
-Aşağıdaki yerleşik komutlar shell'in içinde tanımlıdır:
+External commands are run through `PATH` with `execvp` (`ls`, `cat`, `echo` ...).
+The following builtin commands are implemented inside the shell:
 
-| Komut | Açıklama |
+| Command | Description |
 |---|---|
-| `myls [-F] [dizin]` | Dizin içeriğini sıralı listeler; `-F` ile `/` dizin, `@` sembolik link, `*` çalıştırılabilir dosya. Varsayılan dizin `.` |
-| `mydu [-n] [dizin]` | Normal dosyaların toplam mantıksal boyutunu bayt, KiB ve MiB olarak yazar; hard link'li dosyayı bir kez sayar. `-n` dosya inode takibini kapatır |
-| `mylink kaynak hedef` | Hard link oluşturur |
-| `mysymlink hedef link_adi` | Sembolik link oluşturur |
-| `myreadlink link_adi` | Sembolik linkin hedef yolunu yazar |
-| `mychmod mod dosya` | İzinleri sekizlik moda göre ayarlar (ör. `755`) |
-| `myumask [maske]` | Maskesiz çağrıda geçerli maskeyi yazar; maskeyle çağrıda maskeyi değiştirip 0666 ile oluşturulan bir dosyanın iznini gösterir |
-| `myunlink dosya` | Dosya adını dizinden kaldırır |
-| `mycat_bench -m A\|B\|C\|D [-b tampon] kaynak hedef` | Dosyayı dört yöntemden biriyle kopyalar (E4): A `read`/`write` 1 bayt, B `read`/`write` tamponlu, C `fgetc`/`fputc`, D `fread`/`fwrite` tamponlu. Tampon 1–1048576 bayt, varsayılan 8192 |
-| `exit` | Kabuktan çıkar |
+| `myls [-F] [dir]` | Lists a directory in sorted order; with `-F`, appends `/` to directories, `@` to symbolic links and `*` to executables. Default directory is `.` |
+| `mydu [-n] [dir]` | Prints the total logical size of regular files in bytes, KiB and MiB; a hard-linked file is counted once. `-n` disables file inode tracking |
+| `mylink source target` | Creates a hard link |
+| `mysymlink target link_name` | Creates a symbolic link |
+| `myreadlink link_name` | Prints the target path stored in a symbolic link |
+| `mychmod mode file` | Sets permission bits from an octal mode (e.g. `755`) |
+| `myumask [mask]` | Without an argument, prints the current mask; with a mask, sets it and shows the permissions of a file created with 0666 |
+| `myunlink file` | Removes a file name from its directory |
+| `mycat_bench -m A\|B\|C\|D [-b buffer] source target` | Copies a file with one of four methods (E4): A `read`/`write` 1 byte, B buffered `read`/`write`, C `fgetc`/`fputc`, D buffered `fread`/`fwrite`. Buffer 1–1048576 bytes, default 8192 |
+| `exit` | Leaves the shell |
 
-Örnekler:
+Examples:
 
 ```text
 minishell$ myls -F doc
 minishell$ mydu -n tests
-minishell$ mysymlink README.md kisayol
-minishell$ myreadlink kisayol
-minishell$ mychmod 600 notlar.txt
+minishell$ mysymlink README.md shortcut
+minishell$ myreadlink shortcut
+minishell$ mychmod 600 notes.txt
 minishell$ myumask 027
-minishell$ mycat_bench -m B -b 65536 kaynak.bin hedef.bin
+minishell$ mycat_bench -m B -b 65536 source.bin target.bin
 ```
 
-Tek ve çift tırnak desteklenir: `echo "iki kelime" 'tek arguman'`.
+Single and double quotes are supported: `echo "two words" 'one argument'`.
 
-## Yönlendirmeler
+## Redirection
 
-Desteklenen operatörler: `>`, `>>`, `<`, `N>` (`2>` dahil), `N>>`, `N>&M` (`2>&1` dahil).
-Yönlendirmeler çocuk süreçte, komut çalıştırılmadan önce **soldan sağa** uygulanır.
+Supported operators: `>`, `>>`, `<`, `N>` (including `2>`), `N>>`, `N>&M` (including `2>&1`).
+Redirections are applied in the child process, before the command runs, **from left to right**.
 
 ```text
-minishell$ ls > liste.txt                  # stdout dosyaya
-minishell$ ls >> liste.txt                 # stdout dosyanın sonuna
-minishell$ cat < liste.txt                 # stdin dosyadan
-minishell$ ls yok 2> hata.txt              # sadece stderr dosyaya
-minishell$ ls . yok > out.txt 2>&1         # stdout ve stderr ikisi de out.txt'ye
-minishell$ ls . yok 2>&1 > out.txt         # stdout out.txt'ye, stderr terminale
-minishell$ sh -c 'echo merhaba >&3' 3> fd3.txt
+minishell$ ls > list.txt                   # stdout to a file
+minishell$ ls >> list.txt                  # stdout appended to a file
+minishell$ cat < list.txt                  # stdin from a file
+minishell$ ls missing 2> err.txt           # only stderr to a file
+minishell$ ls . missing > out.txt 2>&1     # both stdout and stderr to out.txt
+minishell$ ls . missing 2>&1 > out.txt     # stdout to out.txt, stderr to the terminal
+minishell$ sh -c 'echo hello >&3' 3> fd3.txt
 ```
 
-Son iki `ls` satırındaki fark sıradan gelir: `2>&1`, o anda fd 1'in gösterdiği
-hedefi kopyalar. Önce `> out.txt` uygulanırsa iki akış da dosyaya gider; önce
-`2>&1` uygulanırsa stderr hâlâ terminali gösteren eski fd 1'e bağlanır (E1, H4).
+The difference between the last two `ls` lines comes from the order: `2>&1`
+copies whatever fd 1 points to at that moment. If `> out.txt` is applied first,
+both streams go to the file; if `2>&1` is applied first, stderr is bound to the
+old fd 1, which still points to the terminal (E1, H4).
 
-## Hata durumları
+## Error handling
 
-| Durum | Davranış |
+Error messages are printed by the program in Turkish; they are shown here exactly as printed.
+
+| Situation | Behaviour |
 |---|---|
-| Olmayan komut | `minishell: <komut>: command not found`, çocuk süreç 127 ile çıkar |
-| Çalıştırılamayan dosya (izin vb.) | `perror` mesajı, çocuk süreç 126 ile çıkar |
-| Eksik dosya adı (`ls >`) | `minishell: sozdizimi hatasi: yonlendirme icin dosya adi eksik` |
-| Kapanmamış tırnak | `minishell: kapanmamis tirnak` |
-| Açılamayan yönlendirme dosyası | Dosya yolu ile birlikte hata mesajı, komut çalıştırılmaz |
-| Yerleşik komut hataları | Komut adı ve ilgili yol ile mesaj (ör. `myls: dizin: Permission denied`); `mydu` erişemediği dizinleri atlayıp devam eder ve toplamın eksik olabileceğini bildirir |
+| Unknown command | `minishell: <command>: command not found`; the child exits with 127 |
+| File cannot be executed (permission etc.) | `perror` message; the child exits with 126 |
+| Missing file name (`ls >`) | `minishell: sozdizimi hatasi: yonlendirme icin dosya adi eksik` (syntax error: missing file name for redirection) |
+| Unclosed quote | `minishell: kapanmamis tirnak` (unclosed quote) |
+| Redirection file cannot be opened | Error message with the file path; the command is not run |
+| Builtin command errors | Message with the command name and the path (e.g. `myls: dir: Permission denied`); `mydu` skips directories it cannot read, continues, and reports that the total may be incomplete |
 
-Boş satır bir şey yapmaz. Hiçbir hata kabuğu sonlandırmaz.
+An empty line does nothing. No error terminates the shell.
 
-## Testler
+## Tests
 
 ```bash
 make test
 ```
 
-`tests/test_suite.sh` kendi içindeki iki senaryoyu çalıştırır, ardından
-`tests/cases/` altındaki dosyaları sırayla yükler; her kontrol için PASS/FAIL,
-sonunda toplamı yazar (şu an 15 PASS). Şartnamedeki 10 minimum test senaryosunun
-hepsi kapsanır:
+`tests/test_suite.sh` runs its own two scenarios and then loads the files under
+`tests/cases/` in order; it prints PASS/FAIL for every check and a total at the
+end (currently 15 PASS). All 10 minimum test scenarios of the specification are
+covered:
 
-| Dosya | Senaryolar |
+| File | Scenarios |
 |---|---|
-| `tests/test_suite.sh` | 1 dış komut, 2 `>` ve `>>` |
-| `tests/cases/10_shell.sh` | 3 `<`, 4 `2>` ve `2>&1` (iki sıra), 5 `N>` |
-| `tests/cases/20_dir.sh` | 6 `myls -F`, 7 `mydu` ve `mydu -n` (hard link'li ve hard link'siz ağaç) |
-| `tests/cases/30_fileops.sh` | 8 link, `mychmod`, `myumask`, 9 unlink + açık fd, 10 `mycat_bench` dört yöntem |
+| `tests/test_suite.sh` | 1 external command, 2 `>` and `>>` |
+| `tests/cases/10_shell.sh` | 3 `<`, 4 `2>` and `2>&1` (both orders), 5 `N>` |
+| `tests/cases/20_dir.sh` | 6 `myls -F`, 7 `mydu` and `mydu -n` (trees with and without hard links) |
+| `tests/cases/30_fileops.sh` | 8 links, `mychmod`, `myumask`, 9 unlink with an open fd, 10 `mycat_bench` with all four methods |
 
-Test verisi her çalıştırmada script'ler tarafından geçici bir klasörde
-(`mktemp -d`) üretilir ve sonunda silinir; bu yüzden `tests/testdata/` ve
-`tests/expected/` boştur. Testler root yetkisi gerektirmez. `tests/unlink_demo.c`
-test 9 tarafından derlenip çalıştırılan bağımsız unlink demosudur.
+The test data is generated by the scripts in a temporary directory (`mktemp -d`)
+on every run and removed at the end, which is why `tests/testdata/` and
+`tests/expected/` are empty. The tests do not need root privileges.
+`tests/unlink_demo.c` is a standalone unlink demo compiled and run by test 9.
 
-## Deneyler
+## Experiments
 
-Her deneyin script'i, ham çıktıları, tablosu ve ölçüm ortamı `doc/` altındadır.
-Script'ler proje kök dizininden, `make` sonrasında çalıştırılır; mevcut sonuç
-dosyalarının üzerine yazar.
+Each experiment's script, raw output, table and measurement environment are under
+`doc/`. The scripts are run from the project root after `make`; they overwrite
+the existing result files.
 
-| Deney | Konu | Çalıştırma | Çıktılar |
+| Experiment | Topic | Command | Output |
 |---|---|---|---|
-| E1 | Yönlendirme sırası (RQ1, H4) | `bash doc/e1/run_e1.sh` | `doc/e1/` |
-| E2 | Dosya sayısı ve derinliğin gezinmeye etkisi (RQ2) | `bash doc/e2/run_e2.sh` | `doc/e2/` |
-| E3 | Hard link takibinin toplam boyuta etkisi (RQ3, H3) | `bash doc/e3/run_e3.sh` | `doc/e3/` |
-| E4 | I/O tamponlama yöntemleri (RQ4, H1, H2) | `bash tests/run_bench.sh` | `bench_out/` |
+| E1 | Redirection order (RQ1, H4) | `bash doc/e1/run_e1.sh` | `doc/e1/` |
+| E2 | Effect of file count and depth on traversal (RQ2) | `bash doc/e2/run_e2.sh` | `doc/e2/` |
+| E3 | Effect of hard-link tracking on the total size (RQ3, H3) | `bash doc/e3/run_e3.sh` | `doc/e3/` |
+| E4 | I/O buffering methods (RQ4, H1, H2) | `bash tests/run_bench.sh` | `bench_out/` |
 
-E4 tablosunu ve grafiklerini güncellemek için ölçüm sonrası:
+To update the E4 table and charts after a new measurement:
 
 ```bash
 cp bench_out/results.csv bench_out/summary.csv bench_out/ortam.txt doc/e4/
-python3 doc/e4/e4_tablo.py      # doc/e4/table.md ve iki .svg grafiği üretir
+python3 doc/e4/e4_tablo.py      # produces doc/e4/table.md and two .svg charts
 ```
 
-`bench_out/` geçici ölçüm klasörüdür (yaklaşık 220 MiB), repoya eklenmez ve
-`make clean` ile silinir.
+`bench_out/` is a temporary measurement directory (about 220 MiB); it is not
+added to the repository and is removed by `make clean`.
 
-## Klasör yapısı
+## Directory layout
 
 ```text
 Makefile
 README.md
-include/            başlık dosyaları
+include/            header files
 src/                main.c, shell.c, redirection.c, builtins.c, dir_manager.c, file_ops.c
 tests/
-  test_suite.sh     make test giriş noktası
-  cases/            modül başına test dosyaları
-  run_bench.sh      E4 ölçüm script'i
-  unlink_demo.c     unlink + açık fd demosu
+  test_suite.sh     entry point of make test
+  cases/            per-module test files
+  run_bench.sh      E4 measurement script
+  unlink_demo.c     unlink with an open fd demo
 doc/
-  e1/ e2/ e3/ e4/   deney script'leri, sonuçları ve tabloları
-  report/           rapor bölümleri (Markdown)
+  e1/ e2/ e3/ e4/   experiment scripts, results and tables
+  report/           report sections (Markdown)
 ```
 
-## Bilinen sınırlamalar
+## Known limitations
 
-Mini-shell ve yönlendirme:
-- Boru hattı (`|`), arka plan çalıştırma (`&`), `&&`, `||`, `;`, ortam değişkeni
-  genişletme (`$VAR`), joker karakterler (`*`, `?`) ve ters eğik çizgi (`\`) ile
-  kaçış desteklenmez. Satırda tek komut çalıştırılır.
-- `exit` dışındaki yerleşik komutlar, yönlendirmelerin ana kabuğu etkilememesi
-  için çocuk süreçte çalışır. Bu yüzden `cd` yoktur ve `myumask` ile yapılan
-  değişiklik kabukta kalıcı olmaz.
-- Sabit sınırlar: satır en fazla 4095 karakter (daha uzun satırlar bölünür ve
-  kalan kısım ayrı bir komut olarak okunur), en fazla 128 argüman, 256 token ve
-  komut başına 64 yönlendirme.
+Mini-shell and redirection:
+- Pipes (`|`), background execution (`&`), `&&`, `||`, `;`, environment variable
+  expansion (`$VAR`), wildcards (`*`, `?`) and backslash (`\`) escaping are not
+  supported. One command is run per line.
+- All builtins except `exit` run in a child process so that redirections do not
+  affect the main shell. As a result there is no `cd`, and a change made with
+  `myumask` does not persist in the shell.
+- Fixed limits: a line can be at most 4095 characters (longer lines are split and
+  the rest is read as a separate command), at most 128 arguments, 256 tokens and
+  64 redirections per command.
 
-Dizin modülü:
-- `myls`, `.` ve `..` girdilerini de listeler; sıralama bayt sırasına göredir (`strcmp`).
-- Sembolik linkler takip edilmez; `mydu` linkin kendisini de hedefini de toplama katmaz.
-- `mydu` yalnızca normal dosyaların mantıksal boyutunu (`st_size`) toplar; diskte
-  ayrılan blok miktarını ölçmez.
+Directory module:
+- `myls` also lists the `.` and `..` entries; sorting is by byte order (`strcmp`).
+- Symbolic links are not followed; `mydu` adds neither the link itself nor its target to the total.
+- `mydu` sums only the logical size (`st_size`) of regular files; it does not
+  measure allocated disk blocks.
 
-Dosya işlemleri ve benchmark:
-- `myreadlink` yalnızca sembolik linklerde çalışır; normal dosyada `Invalid argument` verir.
-- `mycat_bench` süresi kabuk üzerinden ölçüldüğü için minishell'in açılış ve
-  süreç oluşturma maliyetini de içerir; bu, çok kısa ölçümlerde (birkaç ms) belirgindir.
-- E4 ölçümleri WSL2 üzerinde, milisaniye çözünürlükte alınmıştır.
+File operations and benchmark:
+- `myreadlink` works only on symbolic links; on a regular file it reports `Invalid argument`.
+- `mycat_bench` timings are taken through the shell, so they include the cost of
+  starting minishell and creating the process; this is noticeable for very short
+  measurements (a few ms).
+- The E4 measurements were taken on WSL2 with millisecond resolution.
