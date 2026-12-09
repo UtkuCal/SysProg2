@@ -1,3 +1,9 @@
+/*
+ * Dizin modulu: myls -F listeleme ve mydu ile
+ * ozyinelemesiz boyut ve inode analizi.
+ * Sorumlu: Burak
+ */
+
 #include <dirent.h>
 #include <errno.h>
 #include <stdint.h>

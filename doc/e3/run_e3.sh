@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -eu
 
 if ! command -v python3 > /dev/null 2>&1; then
@@ -244,8 +245,8 @@ write_csv(
 table = [
     "**Table 3.** E3 total size with and without hard-link tracking.",
     "",
-    "| Tree | mydu (bytes) | mydu -n (bytes) | Expected unique bytes | Expected per-name bytes | Checks |",
-    "|---|---:|---:|---:|---:|---|",
+    "| Tree | mydu (bytes) | mydu -n (bytes) | Expected unique bytes | Expected per-name bytes | Deviation of mydu -n | Checks |",
+    "|---|---:|---:|---:|---:|---|---|",
 ]
 
 for case, _, expected_unique, expected_names in cases:
@@ -266,13 +267,38 @@ for case, _, expected_unique, expected_names in cases:
     untracked_values = ", ".join(sorted({
         str(row["observed_bytes"]) for row in untracked
     }))
+
+    # Sapmayi beklenen degilden, gercek olcumden hesapla.
+    deviations = set()
+    for row in untracked:
+        observed = row["observed_bytes"]
+        if observed is None:
+            deviations.add("unavailable")
+            continue
+
+        difference = observed - expected_unique
+        if difference == 0:
+            deviations.add("0 bytes (0%)")
+        elif expected_unique == 0:
+            deviations.add(f"{difference:+d} bytes (N/A)")
+        else:
+            percentage = 100.0 * difference / expected_unique
+            deviations.add(
+                f"{difference:+d} bytes ({percentage:+.1f}%)"
+            )
+
+    deviation_text = ", ".join(sorted(deviations))
     passed = sum(row["correct"] == "yes" for row in group)
-    label = "With hard links" if case == "with_hardlinks" else "Without hard links"
+    label = (
+        "With hard links"
+        if case == "with_hardlinks"
+        else "Without hard links"
+    )
 
     table.append(
         f"| {label} | {normal_values} | {untracked_values} | "
         f"{expected_unique} | {expected_names} | "
-        f"{passed}/{len(group)} |"
+        f"{deviation_text} | {passed}/{len(group)} |"
     )
 
 (OUT / "table.md").write_text(

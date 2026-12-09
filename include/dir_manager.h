@@ -1,3 +1,9 @@
+/*
+ * Dizin modulu: myls -F listeleme ve mydu ile
+ * ozyinelemesiz boyut ve inode analizi.
+ * Sorumlu: Burak
+ */
+
 #ifndef DIR_MANAGER_H
 #define DIR_MANAGER_H
 

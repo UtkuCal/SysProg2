@@ -54,7 +54,7 @@ t6() (
 
 check "6 - myls -F sonekler ve siralama" t6
 
-# --- 7. mydu: hard link takibi, -n ve boyut birimleri ---
+# --- 7. mydu: hard link'li ve hard link'siz agaclar ---
 t7() (
     mkdir t7 && cd t7 || return 1
     dir_test_tree || return 1
@@ -83,6 +83,35 @@ t7() (
     if ! cmp -s beklenen-du-n.txt du-n.txt; then
         echo "mydu -n: her hard link sayilmali; toplam 38 bayt olmali"
         diff -u beklenen-du-n.txt du-n.txt
+        return 1
+    fi
+
+    # Ayni boyutlar, fakat her isim bagimsiz bir dosya.
+    mkdir -p linksiz/alt/ic || return 1
+
+    printf '1234567890' > linksiz/dosya.txt || return 1
+    printf '1234567890' > linksiz/kopya1.txt || return 1
+    printf '1234567890' > linksiz/alt/kopya2.txt || return 1
+    printf 'abc' > linksiz/calistir || return 1
+    printf '12345' > linksiz/alt/ic/ek.txt || return 1
+
+    # Hard link yok: her iki mod da 38 bayt vermeli.
+    run "mydu linksiz > linksiz-du.txt" > /dev/null
+    run "mydu -n linksiz > linksiz-du-n.txt" > /dev/null
+
+    printf '%s\n' \
+        '38 bayt (0.04 KiB, 0.00 MiB)' \
+        > beklenen-linksiz.txt || return 1
+
+    if ! cmp -s beklenen-linksiz.txt linksiz-du.txt; then
+        echo "mydu: hard link'siz agacta toplam 38 bayt olmali"
+        diff -u beklenen-linksiz.txt linksiz-du.txt
+        return 1
+    fi
+
+    if ! cmp -s beklenen-linksiz.txt linksiz-du-n.txt; then
+        echo "mydu -n: hard link'siz agacta toplam 38 bayt olmali"
+        diff -u beklenen-linksiz.txt linksiz-du-n.txt
         return 1
     fi
 
