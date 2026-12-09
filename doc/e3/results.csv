@@ -1,0 +1,13 @@
+tree,mode,repeat,observed_bytes,expected_bytes,correct
+with_hardlinks,mydu,1,6000,6000,yes
+with_hardlinks,mydu,2,6000,6000,yes
+with_hardlinks,mydu,3,6000,6000,yes
+with_hardlinks,mydu_n,1,8000,8000,yes
+with_hardlinks,mydu_n,2,8000,8000,yes
+with_hardlinks,mydu_n,3,8000,8000,yes
+without_hardlinks,mydu,1,8000,8000,yes
+without_hardlinks,mydu,2,8000,8000,yes
+without_hardlinks,mydu,3,8000,8000,yes
+without_hardlinks,mydu_n,1,8000,8000,yes
+without_hardlinks,mydu_n,2,8000,8000,yes
+without_hardlinks,mydu_n,3,8000,8000,yes

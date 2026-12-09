@@ -1,0 +1,16 @@
+tarih: 2026-12-09T13:28:03.214314+03:00
+platform: Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43
+python: 3.14.4
+git_commit: fb41a46dd36a29bcaedc47ee881f04dab123ac3c
+git_status:
+M doc/e3/run_e3.sh
+ M include/dir_manager.h
+ M src/dir_manager.c
+?? .vscode/
+minishell_sha256: 70ce7c73aff31bebb72068c812e497850ae036fb70f8bdc78f63f2f9ddcba18e
+dir_manager_sha256: 81661c2fa1ee42965ce2e3b0ca7b19051939016f9ca1e23195eb2eb38d4db07b
+tekrar: 3
+locale: LC_ALL=C
+test_agaci_dosya_sistemi:
+Filesystem     Type  1K-blocks  Used Available Use% Mounted on
+tmpfs          tmpfs   3866720     0   3866720   0% /tmp
