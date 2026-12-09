@@ -23,4 +23,4 @@ test: $(TARGET)
 	bash tests/test_suite.sh
 
 clean:
-	rm -rf build $(TARGET) tests/tmp_*
+	rm -rf build $(TARGET) tests/tmp_* bench_out
