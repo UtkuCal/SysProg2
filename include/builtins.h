@@ -1,3 +1,8 @@
+/*
+ * Yerlesik komut arayuzu: ortak fonksiyon imzasi ve isimle arama.
+ * Shell, builtin'i cocuk surecte cagirir; donus degeri cocugun cikis kodu olur.
+ * Ortak dosya (iskelet: Utku).
+ */
 #ifndef BUILTINS_H
 #define BUILTINS_H
 

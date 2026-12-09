@@ -1,4 +1,8 @@
-/* Ortak: builtin tablosu. Yeni komut eklerken sadece buraya satir ekleyin. */
+/*
+ * Yerlesik komut tablosu: komut adini ilgili modul fonksiyonuna eslestirir.
+ * Yeni komut eklerken sadece table[] dizisine satir eklenir.
+ * Ortak dosya (iskelet: Utku).
+ */
 #include <string.h>
 #include "builtins.h"
 #include "dir_manager.h"
@@ -19,6 +23,7 @@ static const struct {
     { "mycat_bench", builtin_mycat_bench },
 };
 
+/* Tabloda isme gore dogrusal arama yapar; bulunamazsa NULL doner. */
 builtin_fn builtin_lookup(const char *name)
 {
     for (size_t i = 0; i < sizeof table / sizeof table[0]; i++)
