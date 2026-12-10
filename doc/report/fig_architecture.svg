@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+<rect width="760" height="470" fill="#ffffff"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8a8a8a"/></marker></defs>
+<rect x="20" y="20" width="150" height="86" rx="6" fill="#ffffff" stroke="#999999" stroke-width="2"/>
+<text x="95.0" y="40" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">main.c</text>
+<text x="95.0" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">interactive loop</text>
+<text x="95.0" y="98" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#999999" text-anchor="middle">shared</text>
+<rect x="230" y="20" width="300" height="86" rx="6" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="380.0" y="40" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">shell.c</text>
+<text x="380.0" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">read line, tokenize (quotes),</text>
+<text x="380.0" y="73" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">split redirections, fork / waitpid</text>
+<text x="380.0" y="98" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#257de0" text-anchor="middle">Student 1 (Ahmet)</text>
+<line x1="170" y1="63" x2="228" y2="63" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="590" y="20" width="150" height="86" rx="6" fill="#ffffff" stroke="#999999" stroke-width="2"/>
+<text x="665.0" y="40" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">parent</text>
+<text x="665.0" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">waitpid(child)</text>
+<text x="665.0" y="73" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">next prompt</text>
+<line x1="530" y1="63" x2="588" y2="63" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="559" y="56" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">parent</text>
+<rect x="20" y="124" width="190" height="86" rx="6" fill="#ffffff" stroke="#999999" stroke-width="2"/>
+<text x="115.0" y="144" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">builtins.c</text>
+<text x="115.0" y="162" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">builtin_lookup(argv[0])</text>
+<text x="115.0" y="177" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">before fork()</text>
+<text x="115.0" y="202" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#999999" text-anchor="middle">shared</text>
+<line x1="260" y1="106" x2="190" y2="126" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="245" y="128" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">lookup</text>
+<rect x="20" y="222" width="720" height="236" rx="8" fill="#fafafa" stroke="#e9e9e9" stroke-width="1.5"/>
+<text x="34" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#191919">child process</text>
+<line x1="380" y1="106" x2="380" y2="256" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="403" y="180" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">child</text>
+<rect x="230" y="258" width="300" height="66" rx="6" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="380.0" y="278" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">redirection.c</text>
+<text x="380.0" y="296" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">open + dup2 + close, left to right</text>
+<text x="380.0" y="316" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#257de0" text-anchor="middle">Student 1 (Ahmet)</text>
+<line x1="300" y1="324" x2="135" y2="372" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="196" y="342" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">builtin found</text>
+<line x1="380" y1="324" x2="380" y2="372" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="460" y1="324" x2="625" y2="372" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="572" y="342" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">not a builtin</text>
+<rect x="40" y="374" width="190" height="70" rx="6" fill="#ffffff" stroke="#f47230" stroke-width="2"/>
+<text x="135.0" y="394" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">dir_manager.c</text>
+<text x="135.0" y="412" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">myls -F, mydu [-n]</text>
+<text x="135.0" y="436" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#f47230" text-anchor="middle">Student 2 (Burak)</text>
+<rect x="285" y="374" width="190" height="70" rx="6" fill="#ffffff" stroke="#2a9d5c" stroke-width="2"/>
+<text x="380.0" y="394" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">file_ops.c</text>
+<text x="380.0" y="412" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">links, chmod, umask, mycat_bench</text>
+<text x="380.0" y="436" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#2a9d5c" text-anchor="middle">Student 3 (Utku)</text>
+<rect x="530" y="374" width="190" height="70" rx="6" fill="#ffffff" stroke="#999999" stroke-width="2"/>
+<text x="625.0" y="394" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#191919" text-anchor="middle">execvp()</text>
+<text x="625.0" y="412" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#666666" text-anchor="middle">external command</text>
+</svg>
