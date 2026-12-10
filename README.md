@@ -140,6 +140,16 @@ python3 doc/e4/e4_tablo.py      # produces doc/e4/table.md and two .svg charts
 `bench_out/` is a temporary measurement directory (about 220 MiB); it is not
 added to the repository and is removed by `make clean`.
 
+After a new E2 run, `python3 doc/e2/e2_tablo.py` regenerates `doc/e2/table.md`
+and `doc/e2/fig_traversal.svg` from `doc/e2/summary.csv`.
+
+## Report
+
+The final report is `doc/Project_Report.pdf`. It is assembled from the section
+files in `doc/report/` (ordered by their `[x.y]` tags) with
+`python3 doc/report/tools/build_report.py`, which needs `pandoc` and
+Chrome/Chromium.
+
 ## Directory layout
 
 ```text
@@ -153,8 +163,9 @@ tests/
   run_bench.sh      E4 measurement script
   unlink_demo.c     unlink with an open fd demo
 doc/
+  Project_Report.pdf  final report
   e1/ e2/ e3/ e4/   experiment scripts, results and tables
-  report/           report sections (Markdown)
+  report/           report sections (Markdown), tools/ builds the figure and the PDF
 ```
 
 ## Known limitations
