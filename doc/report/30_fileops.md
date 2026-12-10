@@ -16,7 +16,9 @@ In `mycat_bench`, method B writes through a `write_all` loop so a short write
 never loses data; C keeps the result of `fgetc()` in an `int` so that a `0xFF`
 byte is not taken for `EOF`; C and D check `fflush()` and `ferror()` before
 `fclose()`. A copy onto the source itself is refused by comparing
-`(st_dev, st_ino)` before the target is truncated.
+`(st_dev, st_ino)` before the target is truncated. On every path, including
+errors, buffers are freed and descriptors and streams are closed; valgrind
+reported no leaks and no open descriptors (Section 6.4).
 
 ## [5.3] Experimental method: E4 (RQ4, H1, H2)
 
@@ -56,7 +58,7 @@ All 30 copies were identical to the source (Table 4, Figures 3 and 4).
 ## [7.3] Discussion: H1 and H2
 
 **H1 is supported.** A took 34.609 s, 115 times longer than B with 128 B and
-1,384 times longer than B with 8 KiB; 92% of it was system time. A makes about
+1,384 times longer than B with 8 KiB (Figure 3); 92% of it was system time. A makes about
 41.9 million system calls (about 0.83 µs each) and B with 128 B about 0.33
 million (about 0.92 µs each): the cost is set by the number of calls, not by the
 amount of data.

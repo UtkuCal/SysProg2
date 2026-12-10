@@ -26,12 +26,13 @@ sizes, leaked descriptors or slow I/O.
 The objective is to implement these mechanisms in one modular C program on
 Linux, a mini-shell (`minishell`) with redirection and built-in file system
 tools, and to examine their behaviour with measurable questions. Each member
-owns one module and its research questions:
+owns one module and its research questions; the hypotheses were not assumed
+to be true but tested in the experiments E1-E4:
 
-- **RQ1 (Student 1):** How does the order of redirection operators affect the targets of stdout and stderr? Hypothesis H4.
+- **RQ1 (Student 1):** How does the order of redirection operators affect the targets of stdout and stderr? **H4:** `command > file 2>&1` and `command 2>&1 > file` send the output to different targets, because redirections are applied from left to right.
 - **RQ2 (Student 2):** How does directory traversal change as the number of files and the tree depth increase?
-- **RQ3 (Student 2):** What deviation arises in the computed total size when hard links are not tracked? Hypothesis H3.
-- **RQ4 (Student 3):** What performance difference exists between system-call-based and standard-library-based copying? Hypotheses H1 and H2.
+- **RQ3 (Student 2):** What deviation arises in the computed total size when hard links are not tracked? **H3:** without hard-link tracking, the total may be inflated by counting a file once per directory entry.
+- **RQ4 (Student 3):** What performance difference exists between system-call-based and standard-library-based copying? **H1:** copying one byte per `read()`/`write()` takes longer than buffered system calls. **H2:** a larger `read()`/`write()` buffer first improves performance, but the improvement does not continue at the same rate.
 
 ## [2] Technical background
 
