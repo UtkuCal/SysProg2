@@ -15,7 +15,7 @@ Experiment E1 investigates RQ1 and H4 by testing how redirection operators and l
 - **Independent variable:** Redirection operators and ordering across 10 cases (`S01`–`S10`), contrasting `> out.txt 2>&1` (`S04`) against `2>&1 > out.txt` (`S05`), plus `>`, `2>`, `>>`, chained `>`, `3>`, `9>`, and `<`.
 - **Measured outcomes:** Actual `stdout` target, `stderr` target, and output file contents.
 - **Controlled conditions, data, and verification:** `doc/e1/run_e1.sh` ran one `./minishell` binary (commit `5cfc0af`, GCC 15.2.0) under `LC_ALL=C` in fresh `mktemp -d` directories. `S01`–`S06` ran `ls var_dosya yok_dosya` (one existing, one missing file) to emit both streams; `S06` pre-seeded `header`, and `S10` used a two-line `input.txt`. Parent `stdout` and `stderr` were captured separately and verified with automated `grep`/`cmp` checks (`doc/e1/results.csv`).
-- **Environment:** Ubuntu 26.04.1 LTS (OrbStack Linux 7.2.12, `aarch64`, 9 cores, `/tmp`). Since E1 measures deterministic functional behavior rather than execution time, hardware and virtualization do not affect the outcomes.
+- **Environment:** Ubuntu 26.04.1 LTS (OrbStack Linux 7.2.12, `aarch64`, 9 cores, `/tmp` on `tmpfs`). Since E1 measures deterministic functional behavior rather than execution time, hardware and virtualization do not affect the outcomes.
 
 ## [6.1] Results: E1
 
@@ -40,6 +40,6 @@ Table 1 confirms independent `fd 1`/`fd 2` routing (`S01`–`S03`) and demonstra
 
 ## [7.1] Discussion: H4
 
-**Hypothesis H4 is supported** (`10/10` verified). The `S04`–`S05` divergence follows directly from kernel descriptor semantics: `dup2(1, 2)` copies the open file description currently referenced by `fd 1` into `fd 2`, rather than creating a live alias to `stdout`. In `S04`, `> out.txt` updates `fd 1` first so `dup2(1, 2)` also binds `fd 2` to `out.txt`. In `S05`, `dup2(1, 2)` binds `fd 2` to the inherited terminal `fd 1` before `> out.txt` reassigns `fd 1`—empirically confirmed by `<err>` arriving on `raw_stdout.txt` instead of `raw_stderr.txt` (unlike `S02`).
+**Hypothesis H4 is supported** (`10/10` verified). The `S04`–`S05` divergence follows directly from kernel descriptor semantics: `dup2(1, 2)` makes `fd 2` refer to the same open file description that `fd 1` refers to at that moment, rather than creating a live alias of `fd 1`. In `S04`, `> out.txt` updates `fd 1` first so `dup2(1, 2)` also binds `fd 2` to `out.txt`. In `S05`, `dup2(1, 2)` binds `fd 2` to the inherited terminal `fd 1` before `> out.txt` reassigns `fd 1`—empirically confirmed by `<err>` arriving on `raw_stdout.txt` instead of `raw_stderr.txt` (unlike `S02`).
 
 **Limitations:** Only one command per line is supported (no `|`, `&`, `&&`, `||`, `;`, `$VAR`, wildcards, or `\` escapes); child execution prevents persistent `myumask` and `cd`; fixed caps apply (4095-byte lines, 128 args, 256 tokens, 64 redirections); and E1 tests functional behavior rather than latency.
