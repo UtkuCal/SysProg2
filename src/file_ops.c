@@ -429,6 +429,7 @@ static int run_stdio_method(char method, const char *src, const char *dst,
     return rc;
 }
 
+/* mycat_bench kullanim bilgisini stderr'e yazar. */
 static void bench_usage(void)
 {
     fprintf(stderr,
