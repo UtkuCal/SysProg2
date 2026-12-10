@@ -18,26 +18,25 @@ def arrow(x1, y1, x2, y2, label=None, lx=None, ly=None):
     o.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{LINE}" stroke-width="1.5" marker-end="url(#a)"/>')
     if label:
         o.append(f'<text x="{lx}" y="{ly}" {F} font-size="11" fill="{TEXT2}" text-anchor="middle">{label}</text>')
-# Satir 1
+# Satir 1 (ebeveyn surec)
 box(20, 20, 150, 86, "main.c", ["interactive loop"], "shared", GRAY.replace("e9","99"))
 box(230, 20, 300, 86, "shell.c", ["read line, tokenize (quotes),", "split redirections, fork / waitpid"], "Student 1 (Ahmet)", BLUE)
 arrow(170, 63, 228, 63)
-# Parent waitpid
 box(590, 20, 150, 86, "parent", ["waitpid(child)", "next prompt"], "", GRAY.replace("e9","99"))
 arrow(530, 63, 588, 63, "parent", 559, 56)
-# Child
-o.append(f'<rect x="20" y="140" width="720" height="315" rx="8" fill="#fafafa" stroke="{GRAY}" stroke-width="1.5"/>')
-o.append(f'<text x="34" y="160" {F} font-size="12" font-weight="bold" fill="{TEXT}">child process</text>')
-arrow(380, 106, 380, 176, "child", 403, 140)
-box(230, 178, 300, 66, "redirection.c", ["open + dup2 + close, left to right"], "Student 1 (Ahmet)", BLUE)
-arrow(380, 244, 380, 276)
-box(230, 278, 300, 50, "builtins.c", ["builtin_lookup(argv[0])"], "", GRAY.replace("e9","99"))
-# Branches
-arrow(300, 328, 135, 368, "builtin", 196, 340)
-arrow(380, 328, 380, 368)
-arrow(460, 328, 625, 368, "not a builtin", 572, 340)
-box(40, 370, 190, 70, "dir_manager.c", ["myls -F, mydu [-n]"], "Student 2 (Burak)", ORANGE)
-box(285, 370, 190, 70, "file_ops.c", ["links, chmod, umask, mycat_bench"], "Student 3 (Utku)", "#2a9d5c")
-box(530, 370, 190, 70, "execvp()", ["external command"], "", GRAY.replace("e9","99"))
+# builtin aramasi fork'tan once, ebeveynde yapilir
+box(20, 124, 190, 86, "builtins.c", ["builtin_lookup(argv[0])", "before fork()"], "shared", GRAY.replace("e9","99"))
+arrow(260, 106, 190, 126, "lookup", 245, 128)
+# Cocuk surec
+o.append(f'<rect x="20" y="222" width="720" height="236" rx="8" fill="#fafafa" stroke="{GRAY}" stroke-width="1.5"/>')
+o.append(f'<text x="34" y="242" {F} font-size="12" font-weight="bold" fill="{TEXT}">child process</text>')
+arrow(380, 106, 380, 256, "child", 403, 180)
+box(230, 258, 300, 66, "redirection.c", ["open + dup2 + close, left to right"], "Student 1 (Ahmet)", BLUE)
+arrow(300, 324, 135, 372, "builtin found", 196, 342)
+arrow(380, 324, 380, 372)
+arrow(460, 324, 625, 372, "not a builtin", 572, 342)
+box(40, 374, 190, 70, "dir_manager.c", ["myls -F, mydu [-n]"], "Student 2 (Burak)", ORANGE)
+box(285, 374, 190, 70, "file_ops.c", ["links, chmod, umask, mycat_bench"], "Student 3 (Utku)", "#2a9d5c")
+box(530, 374, 190, 70, "execvp()", ["external command"], "", GRAY.replace("e9","99"))
 o.append("</svg>")
 open(__import__("pathlib").Path(__file__).resolve().parent.parent / "fig_architecture.svg", "w").write("\n".join(o) + "\n")

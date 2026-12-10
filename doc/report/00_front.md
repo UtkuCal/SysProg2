@@ -52,7 +52,8 @@ symbolic link (`symlink()`) is a file storing a path, read with `readlink()`.
 
 **Permissions and unlink.** `umask()` clears bits from the mode requested at
 creation (`mode & ~mask`); `chmod()` sets them directly. `unlink()` removes a
-name; the data is released after the last open descriptor is closed.
+name; the data is released only when the link count is zero and the last open
+descriptor is closed.
 
 **Buffering.** Every `read()`/`write()` is a system call with a fixed
 user-kernel transition cost; stdio keeps a user-space buffer per stream and
@@ -60,19 +61,20 @@ calls the kernel only when it is empty or full.
 
 ## [3] System architecture
 
-The program consists of five modules with one header each (Figure 1):
+The program consists of five functional modules, each with its own header, plus `main.c` as the entry point (Figure 1):
 
 - `main.c` (shared) starts the interactive loop.
-- `shell.c` (Student 1) reads a line, splits it into tokens with single and double quote support, separates redirection tokens from `argv`, forks, and waits for the child.
+- `shell.c` (Student 1) reads a line, splits it into tokens with single and double quote support, separates redirection tokens from `argv`, looks up built-ins before `fork()`, forks, and waits for the child.
 - `redirection.c` (Student 1) applies the redirections in the child, from left to right, with `open()`, `dup2()` and `close()`.
-- `builtins.c` (shared) maps a command name to a built-in function; every built-in has the signature `int f(int argc, char **argv)`.
+- `builtins.c` (shared) maps a command name to a built-in function in the parent; the function itself is called in the child. Every built-in has the signature `int f(int argc, char **argv)`.
 - `dir_manager.c` (Student 2) implements `myls -F` and `mydu [-n]`; `file_ops.c` (Student 3) implements the link, permission, umask and unlink commands and `mycat_bench`.
 
 ![Figure 1](fig_architecture.svg)
 
-**Figure 1.** Architecture and data flow of minishell. Redirections and built-in
-commands run in the child, so the shell's own descriptors are never modified;
-only `exit` is handled in the parent (consequences in Section 4.1).
+**Figure 1.** Architecture and data flow of minishell. The built-in lookup happens
+in the parent before `fork()`; redirections and the built-in or external command
+run in the child, so the shell's own descriptors are never modified. Only `exit`
+is handled in the parent (consequences in Section 4.1).
 
 **Task allocation.** Each member designed, implemented and tested their own
 module, ran its experiment and wrote its report sections: Student 1 (shell,
